@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "arabic-asr-phase2"
+version = "0.1.0"
+description = "Speech Recognition System Phase 2 — N-Shot Whisper vs ArTST Arabic ASR"
+requires-python = ">=3.10"
+dynamic = ["dependencies"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff"]
+
+[tool.setuptools.dynamic]
+dependencies = {file = ["requirements.txt"]}
+
+[tool.setuptools.packages.find]
+include = ["src*", "app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = [
+    "slow: slow tests that download or run real pretrained models",
+    "gpu: tests requiring a CUDA GPU",
+]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100

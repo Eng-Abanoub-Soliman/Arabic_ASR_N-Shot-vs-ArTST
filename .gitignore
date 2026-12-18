@@ -7,12 +7,14 @@ __pycache__/
 venv/
 env/
 .pytest_cache/
+.ruff_cache/
 .ipynb_checkpoints/
 
 # Large audio datasets, caches & model weights (NEVER commit to GitHub!)
 data/
 hf_cache/
 checkpoints/
+_smoke/
 outputs/
 runs/
 wandb/
