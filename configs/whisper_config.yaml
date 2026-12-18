@@ -5,21 +5,34 @@ model:
   pretrained_id: "openai/whisper-small"
   language: "Arabic"
   task: "transcribe"
-  freeze_feature_encoder: true   # Matches Paper 1 methodology
+  freeze_feature_encoder: true   # Freezes encoder.conv1, encoder.conv2, encoder.embed_positions (Paper 1)
+  dropout: 0.1                   # Anti-overfitting regularization (stock = 0.0)
+  spec_augment:
+    apply_spec_augment: true
+    mask_time_prob: 0.05
+    mask_time_length: 10
+    mask_time_min_masks: 2
+    mask_feature_prob: 0.05
+    mask_feature_length: 10
 
 training:
   seed: 42
   bf16: true
   fp16: false
-  gradient_checkpointing: true
+  gradient_checkpointing: true   # Overridden by hardware_profiles (a100=false, l4=true)
+  gradient_checkpointing_kwargs:
+    use_reentrant: false         # Mandatory: frozen conv stem + reentrant ckpt detaches encoder grads
+  optim: "adamw_torch_fused"
   learning_rate: 1.0e-5
   weight_decay: 0.01
+  max_grad_norm: 1.0
   warmup_ratio: 0.1
   lr_scheduler_type: "linear"
   per_device_train_batch_size: 16
   per_device_eval_batch_size: 16
-  gradient_accumulation_steps: 2   # Effective batch size = 32
-  num_train_epochs: 5              # Adjust per N-shot budget (e.g., 10 epochs for 1h/2h, 5 for Full)
+  gradient_accumulation_steps: 2   # Effective batch size = 32 (locked D4)
+  num_train_epochs: 5              # Overridden per N-shot budget below
+  eval_subset: "val_mini"          # Deterministic 1,000-clip subset for in-loop early stopping (D3)
   eval_strategy: "steps"
   eval_steps: 200
   save_strategy: "steps"
@@ -30,8 +43,24 @@ training:
   metric_for_best_model: "wer"
   greater_is_better: false
   early_stopping_patience: 3
-  generation_max_length: 225
+  early_stopping_threshold: 0.1
+  generation_max_length: 225       # <=15s validation clips only
   dataloader_num_workers: 4
+  dataloader_persistent_workers: true
+  dataloader_prefetch_factor: 4
+  augmentation: true
+
+hardware_profiles:
+  a100:
+    per_device_train_batch_size: 16
+    gradient_accumulation_steps: 2
+    per_device_eval_batch_size: 32
+    gradient_checkpointing: false
+  l4:
+    per_device_train_batch_size: 16
+    gradient_accumulation_steps: 2
+    per_device_eval_batch_size: 16
+    gradient_checkpointing: true
 
 n_shot_schedule:
   - run_name: "whisper_0h_zeroshot"
@@ -67,11 +96,30 @@ n_shot_schedule:
     num_train_epochs: 5
     eval_steps: 400
     save_steps: 400
+  # Stretch runs (§9 / S2 & S3)
+  - run_name: "whisper_4h_noaug"
+    manifest: "results/manifests/cv18_train_4h.csv"
+    num_train_epochs: 8
+    eval_steps: 150
+    save_steps: 150
+    augmentation: false
+  - run_name: "whisper_1h_seed43"
+    manifest: "results/manifests/cv18_train_1h.csv"
+    num_train_epochs: 12
+    eval_steps: 50
+    save_steps: 50
+    seed: 43
+  - run_name: "whisper_1h_seed44"
+    manifest: "results/manifests/cv18_train_1h.csv"
+    num_train_epochs: 12
+    eval_steps: 50
+    save_steps: 50
+    seed: 44
 
 decoding:
   greedy:
     num_beams: 1
-    max_new_tokens: 225
+    max_new_tokens: 440
   beam:
     num_beams: 5
-    max_new_tokens: 225
+    max_new_tokens: 440
