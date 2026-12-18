@@ -1,0 +1,160 @@
+{
+  "seed": 42,
+  "primary_repo": "MohamedRashad/common-voice-18-arabic",
+  "audio_filter": {
+    "sampling_rate": 16000,
+    "min_sec": 1.0,
+    "max_sec": 15.0
+  },
+  "speaker_leakage_check": {
+    "raw_overlap_train_val_speakers": 0,
+    "raw_overlap_train_test_speakers": 0,
+    "raw_overlap_val_test_speakers": 0,
+    "dropped_train_rows_for_leakage": 0,
+    "final_train_val_overlap": 0,
+    "final_train_test_overlap": 0
+  },
+  "splits": {
+    "cv18_train_full": {
+      "num_clips": 28407,
+      "total_hours": 32.3963,
+      "mean_duration_sec": 4.106,
+      "unique_speakers": 23,
+      "gender_counts": {
+        "unknown": 20014,
+        "female_feminine": 4786,
+        "male_masculine": 3607
+      },
+      "age_counts": {
+        "unknown": 19332,
+        "twenties": 5903,
+        "thirties": 2156,
+        "teens": 1016
+      }
+    },
+    "cv18_val": {
+      "num_clips": 2442,
+      "total_hours": 2.9999,
+      "mean_duration_sec": 4.423,
+      "unique_speakers": 62,
+      "gender_counts": {
+        "female_feminine": 1022,
+        "male_masculine": 798,
+        "unknown": 622
+      },
+      "age_counts": {
+        "twenties": 1047,
+        "unknown": 771,
+        "thirties": 464,
+        "teens": 93,
+        "fourties": 67
+      }
+    },
+    "cv18_test": {
+      "num_clips": 2484,
+      "total_hours": 2.9992,
+      "mean_duration_sec": 4.347,
+      "unique_speakers": 642,
+      "gender_counts": {
+        "male_masculine": 1061,
+        "unknown": 1034,
+        "female_feminine": 389
+      },
+      "age_counts": {
+        "unknown": 1033,
+        "twenties": 871,
+        "thirties": 372,
+        "teens": 111,
+        "fourties": 76,
+        "sixties": 14,
+        "fifties": 6,
+        "nineties": 1
+      }
+    },
+    "cv18_train_1h": {
+      "num_clips": 839,
+      "total_hours": 0.9991,
+      "mean_duration_sec": 4.287,
+      "unique_speakers": 23,
+      "gender_counts": {
+        "unknown": 587,
+        "female_feminine": 140,
+        "male_masculine": 112
+      },
+      "age_counts": {
+        "unknown": 568,
+        "twenties": 180,
+        "thirties": 61,
+        "teens": 30
+      }
+    },
+    "cv18_train_2h": {
+      "num_clips": 1704,
+      "total_hours": 1.9993,
+      "mean_duration_sec": 4.224,
+      "unique_speakers": 23,
+      "gender_counts": {
+        "unknown": 1209,
+        "female_feminine": 287,
+        "male_masculine": 208
+      },
+      "age_counts": {
+        "unknown": 1171,
+        "twenties": 352,
+        "thirties": 127,
+        "teens": 54
+      }
+    },
+    "cv18_train_4h": {
+      "num_clips": 3456,
+      "total_hours": 3.9995,
+      "mean_duration_sec": 4.166,
+      "unique_speakers": 23,
+      "gender_counts": {
+        "unknown": 2441,
+        "female_feminine": 581,
+        "male_masculine": 434
+      },
+      "age_counts": {
+        "unknown": 2367,
+        "twenties": 713,
+        "thirties": 253,
+        "teens": 123
+      }
+    },
+    "cv18_train_8h": {
+      "num_clips": 6959,
+      "total_hours": 7.9994,
+      "mean_duration_sec": 4.138,
+      "unique_speakers": 23,
+      "gender_counts": {
+        "unknown": 4880,
+        "female_feminine": 1155,
+        "male_masculine": 924
+      },
+      "age_counts": {
+        "unknown": 4721,
+        "twenties": 1457,
+        "thirties": 537,
+        "teens": 244
+      }
+    },
+    "cv18_train_16h": {
+      "num_clips": 13980,
+      "total_hours": 15.9992,
+      "mean_duration_sec": 4.12,
+      "unique_speakers": 23,
+      "gender_counts": {
+        "unknown": 9807,
+        "female_feminine": 2383,
+        "male_masculine": 1790
+      },
+      "age_counts": {
+        "unknown": 9465,
+        "twenties": 2926,
+        "thirties": 1080,
+        "teens": 509
+      }
+    }
+  }
+}
