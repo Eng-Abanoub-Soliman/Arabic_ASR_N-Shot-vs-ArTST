@@ -1,0 +1,41 @@
+# Python / Jupyter
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Large audio datasets, caches & model weights (NEVER commit to GitHub!)
+data/
+hf_cache/
+checkpoints/
+outputs/
+runs/
+wandb/
+*.wav
+*.mp3
+*.flac
+*.ogg
+*.m4a
+*.parquet
+*.arrow
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.ckpt
+*.onnx
+
+# Large per-sample prediction dumps (keep small summaries in results/)
+predictions/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.env

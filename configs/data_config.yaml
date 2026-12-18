@@ -1,0 +1,97 @@
+# Locked Shared Data Configuration — Track A (N-Shot Whisper) & Track B (ArTST)
+# Source of truth: docs/DATA_CONTRACT.md
+
+seed: 42
+
+paths:
+  colab_hf_cache: "/content/hf_cache"
+  drive_root: "/content/drive/MyDrive/Arabic_ASR_Phase2"
+  drive_checkpoints: "/content/drive/MyDrive/Arabic_ASR_Phase2/checkpoints"
+  drive_predictions: "/content/drive/MyDrive/Arabic_ASR_Phase2/predictions"
+  manifests_dir: "results/manifests"
+  manifests_summary: "results/manifests_summary.json"
+
+audio:
+  target_sampling_rate: 16000
+  mono: true
+  min_duration_sec: 1.0
+  max_duration_sec: 15.0
+  peak_normalize: false  # Feature extractors (Whisper/SpeechT5) normalize internally
+
+augmentation:
+  enabled_for_train: true
+  apply_prob: 0.5
+  speed_perturb_prob: 0.3
+  speed_factors: [0.9, 1.0, 1.1]
+  noise_prob: 0.3
+  snr_db_range: [15.0, 30.0]
+  gain_prob: 0.3
+  gain_db_range: [-6.0, 6.0]
+
+text_normalization:
+  remove_diacritics: true
+  remove_tatweel: true
+  normalize_alef: true           # أ إ آ ٱ -> ا
+  normalize_alef_maksura: true   # ى -> ي
+  normalize_teh_marbuta: false   # Keep ة distinct from ه unless explicitly ablated
+  convert_eastern_digits: true   # ٠-٩ / ۰-۹ -> 0-9
+  remove_punctuation: true       # Keeps % and @ per Phase 1 protocol
+  remove_latin: true             # Removes stray Latin chars for Arabic ASR scoring
+  min_chars_after_norm: 2
+
+datasets:
+  primary:
+    name: "cv18_arabic"
+    hf_repo: "MohamedRashad/common-voice-18-arabic"
+    text_column: "sentence"
+    audio_column: "audio"
+    speaker_column: "client_id"
+    dialect_label: "MSA"
+    splits:
+      train:
+        hf_split: "train"
+        max_hours: null          # null = Full filtered train split (~25-30h on Colab Pro)
+        n_shot_hours: [1.0, 2.0, 4.0, 8.0, 16.0]
+      validation:
+        hf_split: "validation"
+        max_hours: 3.0           # Locked validation budget (set null for full val)
+      test:
+        hf_split: "test"
+        max_hours: 3.0           # Locked Test 1 budget (set null for full test)
+
+  test_2_fleurs:
+    name: "fleurs_ar_eg"
+    hf_repo: "google/fleurs"
+    hf_config: "ar_eg"
+    hf_split: "test"
+    text_column: "transcription"
+    audio_column: "audio"
+    dialect_label: "Egyptian_Accented_MSA"
+    max_hours: null              # Full test split
+
+  test_3_mgb3:
+    name: "mgb3_egyptian"
+    hf_repo: "MohamedRashad/MGB-3-Arabic"
+    hf_config: null
+    hf_split: "test"
+    text_column: "text"
+    audio_column: "audio"
+    dialect_label: "Egyptian_Dialect"
+    max_hours: null              # Full test split (2,467 clips)
+
+  test_4_casablanca:
+    name: "casablanca_8dialects"
+    hf_repo: "UBC-NLP/Casablanca"
+    hf_split: "test"
+    text_column: "transcription"
+    audio_column: "audio"
+    configs:
+      - "Egypt"
+      - "Algeria"
+      - "Jordan"
+      - "Morocco"
+      - "Mauritania"
+      - "Palestine"
+      - "UAE"
+      - "Yemen"
+    max_hours_per_dialect: 0.5   # ~30 min per dialect (optional bonus evaluation)

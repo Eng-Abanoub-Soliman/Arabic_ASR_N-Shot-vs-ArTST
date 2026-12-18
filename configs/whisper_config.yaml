@@ -1,0 +1,77 @@
+# Track A — Paper 1: N-Shot Benchmarking of Whisper (Abanoub & Yousef)
+# Colab Pro (L4 24GB / A100 40GB, High-RAM, bf16)
+
+model:
+  pretrained_id: "openai/whisper-small"
+  language: "Arabic"
+  task: "transcribe"
+  freeze_feature_encoder: true   # Matches Paper 1 methodology
+
+training:
+  seed: 42
+  bf16: true
+  fp16: false
+  gradient_checkpointing: true
+  learning_rate: 1.0e-5
+  weight_decay: 0.01
+  warmup_ratio: 0.1
+  lr_scheduler_type: "linear"
+  per_device_train_batch_size: 16
+  per_device_eval_batch_size: 16
+  gradient_accumulation_steps: 2   # Effective batch size = 32
+  num_train_epochs: 5              # Adjust per N-shot budget (e.g., 10 epochs for 1h/2h, 5 for Full)
+  eval_strategy: "steps"
+  eval_steps: 200
+  save_strategy: "steps"
+  save_steps: 200
+  logging_steps: 25
+  save_total_limit: 2
+  load_best_model_at_end: true
+  metric_for_best_model: "wer"
+  greater_is_better: false
+  early_stopping_patience: 3
+  generation_max_length: 225
+  dataloader_num_workers: 4
+
+n_shot_schedule:
+  - run_name: "whisper_0h_zeroshot"
+    manifest: null
+    train: false
+  - run_name: "whisper_1h"
+    manifest: "results/manifests/cv18_train_1h.csv"
+    num_train_epochs: 12
+    eval_steps: 50
+    save_steps: 50
+  - run_name: "whisper_2h"
+    manifest: "results/manifests/cv18_train_2h.csv"
+    num_train_epochs: 10
+    eval_steps: 100
+    save_steps: 100
+  - run_name: "whisper_4h"
+    manifest: "results/manifests/cv18_train_4h.csv"
+    num_train_epochs: 8
+    eval_steps: 150
+    save_steps: 150
+  - run_name: "whisper_8h"
+    manifest: "results/manifests/cv18_train_8h.csv"
+    num_train_epochs: 6
+    eval_steps: 200
+    save_steps: 200
+  - run_name: "whisper_16h"
+    manifest: "results/manifests/cv18_train_16h.csv"
+    num_train_epochs: 5
+    eval_steps: 300
+    save_steps: 300
+  - run_name: "whisper_full"
+    manifest: "results/manifests/cv18_train_full.csv"
+    num_train_epochs: 5
+    eval_steps: 400
+    save_steps: 400
+
+decoding:
+  greedy:
+    num_beams: 1
+    max_new_tokens: 225
+  beam:
+    num_beams: 5
+    max_new_tokens: 225
