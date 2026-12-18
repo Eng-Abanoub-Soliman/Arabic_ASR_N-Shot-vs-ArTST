@@ -13,8 +13,23 @@ import pandas as pd
 import pytest
 import torch
 from datasets import Dataset
-from transformers import WhisperConfig, WhisperForConditionalGeneration
+from transformers import (
+    SpeechT5Config,
+    SpeechT5ForSpeechToText,
+    WhisperConfig,
+    WhisperForConditionalGeneration,
+)
 
+from src.artst_track import infer_artst, train_artst
+from src.artst_track.infer_artst import ArTSTTranscriber
+from src.artst_track.model_artst import apply_artst_model_settings, load_artst_config
+from src.artst_track.train_artst import (
+    build_training_args as build_artst_training_args,
+)
+from src.artst_track.train_artst import (
+    make_trainer as make_artst_trainer,
+)
+from src.artst_track.train_artst import save_artst_final_best
 from src.common.io_utils import set_global_seed
 from src.whisper_track import infer_whisper, train_whisper
 from src.whisper_track.infer_whisper import (
@@ -383,3 +398,278 @@ def test_infer_whisper_interface_and_repetition_guard():
         assert res_greedy["alternatives"] == []
     finally:
         infer_whisper._DEFAULT_TRANSCRIBER = prev
+
+
+# ---------------------------------------------------------------------------
+# Track B (ArTST) Gate G3 Safety & Interface Checks
+# ---------------------------------------------------------------------------
+
+
+def _make_tiny_artst() -> SpeechT5ForSpeechToText:
+    cfg = SpeechT5Config(
+        vocab_size=64,
+        hidden_size=32,
+        encoder_layers=2,
+        decoder_layers=2,
+        encoder_attention_heads=2,
+        decoder_attention_heads=2,
+        encoder_ffn_dim=64,
+        decoder_ffn_dim=64,
+        conv_dim=(16, 16),
+        conv_stride=(5, 2),
+        conv_kernel=(10, 3),
+        feat_extract_norm="layer",
+        max_text_positions=450,
+    )
+    return SpeechT5ForSpeechToText(cfg)
+
+
+def test_artst_train_script_has_zero_test_split_references():
+    """G3 static grep: Test 1-4 must never be referenced in src/artst_track/train_artst.py."""
+    src_text = Path("src/artst_track/train_artst.py").read_text(encoding="utf-8")
+    pattern = re.compile(r"cv18_test|load_test_dataset|test_[1-4]_")
+    matches = pattern.findall(src_text)
+    assert matches == [], f"Forbidden test reference(s) found in train_artst.py: {matches}"
+
+
+def test_artst_config_invariants_and_deltas():
+    for hw in ("a100", "l4"):
+        for run_name in ("artst_full", "artst_full_lr2e5", "artst_4h", "artst_16h"):
+            cfg = load_artst_config("configs/artst_config.yaml", run_name=run_name, hardware=hw)
+            tcfg = cfg["training"]
+            assert cfg["model"]["freeze_feature_encoder"] is True
+            assert tcfg["per_device_train_batch_size"] * tcfg["gradient_accumulation_steps"] == 32
+            assert tcfg["per_device_eval_batch_size"] == 32
+            assert tcfg["gradient_checkpointing"] is False
+            assert tcfg["generation_max_length"] == 200
+            assert tcfg["length_column_name"] == "input_length"
+            assert "label_smoothing_factor" not in tcfg
+            assert cfg["decoding"]["greedy"]["max_length"] == 450
+            assert cfg["decoding"]["beam"]["max_length"] == 450
+            assert cfg["decoding"]["beam_paper"]["max_length"] == 450
+
+    lr2e5 = load_artst_config("configs/artst_config.yaml", run_name="artst_full_lr2e5", hardware="l4")
+    assert lr2e5["training"]["learning_rate"] == pytest.approx(2.0e-5)
+
+
+def test_artst_trainer_smoke_isolation_no_eval_aug_and_spm_save_reload(tmp_path, monkeypatch):
+    captured_augmentors: list[object] = []
+    real_make_tf = train_artst.make_artst_transform
+
+    def _spy_make_tf(processor, augmentor):
+        captured_augmentors.append(augmentor)
+        return real_make_tf(processor, augmentor)
+
+    monkeypatch.setattr(train_artst, "make_artst_transform", _spy_make_tf)
+
+    # Create a real dummy spm_char.model file on disk to verify save_artst_final_best preserves it
+    spm_src = tmp_path / "source_spm" / "spm_char.model"
+    spm_src.parent.mkdir(parents=True, exist_ok=True)
+    spm_src.write_bytes(b"DUMMY_SPM_CHAR_MODEL_BYTES")
+
+    class _StubTok:
+        pad_token_id = 1
+        vocab_file = str(spm_src)
+
+        def save_pretrained(self, save_dir: str) -> None:
+            Path(save_dir, "tokenizer_config.json").write_text("{}", encoding="utf-8")
+            Path(save_dir, "special_tokens_map.json").write_text("{}", encoding="utf-8")
+
+        def pad(self, feats, return_tensors="pt"):
+            return {
+                "input_ids": torch.tensor([f["input_ids"] for f in feats], dtype=torch.long),
+                "attention_mask": torch.ones((len(feats), 3), dtype=torch.long),
+            }
+
+        def batch_decode(self, ids, skip_special_tokens=True):
+            return ["مرحبا"] * len(ids)
+
+    class _StubProc:
+        def __init__(self, tok) -> None:
+            self.tokenizer = tok
+            self.feature_extractor = SimpleNamespace(
+                pad=lambda feats, **kw: {
+                    "input_values": torch.zeros((len(feats), 800), dtype=torch.float32),
+                    "attention_mask": torch.ones((len(feats), 800), dtype=torch.long),
+                }
+            )
+
+        def save_pretrained(self, save_dir: str) -> None:
+            Path(save_dir, "preprocessor_config.json").write_text("{}", encoding="utf-8")
+
+    tok = _StubTok()
+    proc = _StubProc(tok)
+    model = apply_artst_model_settings(_make_tiny_artst(), freeze_feature_encoder=True)
+
+    train_ds = Dataset.from_dict(
+        {
+            "dataset": ["cv18_train", "cv18_train"],
+            "reference_norm": ["مرحبا", "اهلا"],
+            "input_length": [16000, 32000],
+        }
+    )
+    val_ds = Dataset.from_dict(
+        {"dataset": ["cv18_validation", "cv18_validation"], "reference_norm": ["مرحبا", "اهلا"]}
+    )
+    bad_ds = Dataset.from_dict(
+        {"dataset": ["cv18_test", "cv18_test"], "reference_norm": ["مرحبا", "اهلا"]}
+    )
+    missing_len_ds = Dataset.from_dict(
+        {"dataset": ["cv18_train", "cv18_train"], "reference_norm": ["مرحبا", "اهلا"]}
+    )
+
+    cfg = load_artst_config("configs/artst_config.yaml", run_name="artst_full", hardware="l4")
+    args = build_artst_training_args(cfg, run_name="artst_full", output_dir=tmp_path / "args", smoke=True)
+    assert args.length_column_name == "input_length"
+    assert args.generation_max_length == 200
+    assert args.remove_unused_columns is False
+    assert args.metric_for_best_model == "wer"
+    assert args.greater_is_better is False
+
+    trainer = make_artst_trainer(
+        cfg,
+        run_name="artst_full",
+        drive_root=tmp_path / "drive",
+        results_root=tmp_path / "results",
+        smoke=True,
+        model=model,
+        processor=proc,
+        tokenizer=tok,
+        train_dataset=train_ds,
+        eval_dataset=val_ds,
+    )
+    # _smoke/ isolation
+    expected_ckpt = tmp_path / "drive" / "checkpoints" / "_smoke" / "artst_full"
+    assert Path(trainer.args.output_dir) == expected_ckpt
+    assert (tmp_path / "results" / "artst" / "_smoke" / "artst_full").is_dir()
+    assert not (tmp_path / "drive" / "checkpoints" / "artst_full").exists()
+    assert not (tmp_path / "results" / "artst" / "artst_full").exists()
+
+    # processing_class set + train-only augmentor
+    assert trainer.processing_class is proc
+    assert len(captured_augmentors) == 2
+    assert captured_augmentors[0] is not None
+    assert captured_augmentors[1] is None
+
+    # spm_char.model + weights + processor + trainer_state.json saved & model reloadable
+    final_best = save_artst_final_best(trainer, proc, tok, expected_ckpt)
+    assert (final_best / "spm_char.model").read_bytes() == b"DUMMY_SPM_CHAR_MODEL_BYTES"
+    assert (final_best / "preprocessor_config.json").exists()
+    assert (final_best / "tokenizer_config.json").exists()
+    assert (final_best / "trainer_state.json").exists()
+    assert (final_best / "config.json").exists()
+
+    reloaded = SpeechT5ForSpeechToText.from_pretrained(str(final_best))
+    reloaded.eval()
+    model.to("cpu").eval()
+    x = torch.randn(1, 2000, dtype=torch.float32)
+    m = torch.ones((1, 2000), dtype=torch.long)
+    d = torch.tensor([[2, 10, 11]], dtype=torch.long)
+    with torch.no_grad():
+        diff = (
+            model(input_values=x, attention_mask=m, decoder_input_ids=d).logits
+            - reloaded(input_values=x, attention_mask=m, decoder_input_ids=d).logits
+        ).abs().max().item()
+    assert diff == 0.0
+
+    # Runtime guards: reject test split and reject missing input_length
+    with pytest.raises(ValueError, match="Disallowed dataset"):
+        make_artst_trainer(
+            cfg,
+            run_name="artst_full",
+            drive_root=tmp_path / "drive",
+            results_root=tmp_path / "results",
+            smoke=True,
+            model=model,
+            processor=proc,
+            tokenizer=tok,
+            train_dataset=train_ds,
+            eval_dataset=bad_ds,
+        )
+    with pytest.raises(ValueError, match="input_length"):
+        make_artst_trainer(
+            cfg,
+            run_name="artst_full",
+            drive_root=tmp_path / "drive",
+            results_root=tmp_path / "results",
+            smoke=True,
+            model=model,
+            processor=proc,
+            tokenizer=tok,
+            train_dataset=missing_len_ds,
+            eval_dataset=val_ds,
+        )
+
+
+def test_infer_artst_interface_attention_mask_and_max_length_assertion():
+    # Exact 4-arg signature for transcribe_audio (REPO_STRUCTURE §4)
+    sig = inspect.signature(infer_artst.transcribe_audio)
+    assert list(sig.parameters.keys()) == [
+        "audio_path_or_array",
+        "sampling_rate",
+        "decoding_mode",
+        "num_beams",
+    ]
+    lt_sig = inspect.signature(infer_artst.load_transcriber)
+    assert lt_sig.parameters["repetition_guard"].default is False
+
+    seen_calls: list[dict] = []
+
+    class _StubArTSTModel:
+        dtype = torch.float32
+        config = SimpleNamespace(max_text_positions=450)
+
+        def generate(self, input_values, attention_mask, max_length, num_beams, num_return_sequences=1, **kw):
+            assert attention_mask.dtype == torch.long
+            seen_calls.append({"max_length": max_length, "num_beams": num_beams})
+            return torch.ones((input_values.shape[0] * num_return_sequences, 4), dtype=torch.long)
+
+    class _StubArTSTProc:
+        def __call__(self, *, audio, sampling_rate, padding, return_attention_mask, return_tensors):
+            assert padding is True
+            assert return_attention_mask is True
+            bsz = len(audio)
+            return {
+                "input_values": torch.zeros((bsz, 800), dtype=torch.float32),
+                "attention_mask": torch.ones((bsz, 800), dtype=torch.int32),
+            }
+
+        def batch_decode(self, seqs, skip_special_tokens=True):
+            return ["أحمد ذهب إلى المدرسة"] * len(seqs)
+
+    # Exceeding max_text_positions must raise AssertionError
+    with pytest.raises(AssertionError, match="max_text_positions"):
+        ArTSTTranscriber(
+            model=_StubArTSTModel(),  # type: ignore[arg-type]
+            processor=_StubArTSTProc(),  # type: ignore[arg-type]
+            model_name="artst_full",
+            device=torch.device("cpu"),
+            max_length_greedy=500,
+        )
+
+    transcriber = ArTSTTranscriber(
+        model=_StubArTSTModel(),  # type: ignore[arg-type]
+        processor=_StubArTSTProc(),  # type: ignore[arg-type]
+        model_name="artst_full",
+        device=torch.device("cpu"),
+        max_length_greedy=450,
+        max_length_beam=450,
+        max_length_beam_paper=450,
+    )
+
+    out_b10 = transcriber.transcribe_batch(
+        [np.zeros(1600, dtype=np.float32)], decoding_mode="beam_10"
+    )[0]
+    assert set(out_b10.keys()) == {"text", "normalized_text", "latency_sec", "model", "alternatives"}
+    assert out_b10["normalized_text"] == "احمد ذهب الي المدرسة"
+    assert seen_calls[-1] == {"max_length": 450, "num_beams": 10}
+
+    prev = infer_artst._DEFAULT_TRANSCRIBER
+    try:
+        infer_artst.set_default_transcriber(transcriber)
+        res_beam = infer_artst.transcribe_audio(np.zeros(1600, dtype=np.float32), 16000, "beam", 5)
+        assert len(res_beam["alternatives"]) == 3
+        res_greedy = infer_artst.transcribe_audio(np.zeros(1600, dtype=np.float32), 16000, "greedy", 5)
+        assert res_greedy["alternatives"] == []
+    finally:
+        infer_artst._DEFAULT_TRANSCRIBER = prev
