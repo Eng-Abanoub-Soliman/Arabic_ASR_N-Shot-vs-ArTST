@@ -1,0 +1,42 @@
+{
+  "model_name": "whisper_small_full",
+  "family": "whisper",
+  "train_hours": 32.396,
+  "test_key": "test_1_cv18",
+  "decoding_mode": "greedy",
+  "n_clips": 2484,
+  "audio_hours": 2.9939,
+  "wer": 19.57,
+  "cer": 6.0,
+  "sub": 2170,
+  "del": 165,
+  "ins": 129,
+  "n_ref_words": 12588,
+  "n_ref_chars": 62241,
+  "n_skipped_empty_ref": 0,
+  "wer_ci95": [
+    18.61,
+    20.53
+  ],
+  "cer_ci95": [
+    5.63,
+    6.38
+  ],
+  "n_empty_pred": 0,
+  "n_clips_truncated_30s": 0,
+  "mean_latency_sec_per_clip": 0.02433,
+  "rtf": 0.005607,
+  "batch_size": 32,
+  "dtype": "bf16",
+  "gpu": "NVIDIA A100-SXM4-40GB",
+  "checkpoint": "/content/drive/MyDrive/Arabic_ASR_Phase2/checkpoints/whisper_full/final_best",
+  "git_commit": "2a21e92",
+  "timestamp_utc": "2026-12-18T19:05:48.032910+00:00",
+  "per_dialect": {
+    "MSA": {
+      "n_clips": 2484,
+      "wer": 19.57,
+      "cer": 6.0
+    }
+  }
+}
