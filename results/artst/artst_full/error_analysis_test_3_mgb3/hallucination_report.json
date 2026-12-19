@@ -1,0 +1,14 @@
+{
+  "n_clips": 2466,
+  "n_empty_pred": 0,
+  "empty_pred_rate": 0.0,
+  "n_len_ratio_exceeded": 8,
+  "len_ratio_rate": 0.3244,
+  "n_repeated_ngram": 5,
+  "repeated_ngram_rate": 0.2028,
+  "n_wer_over_100": 30,
+  "wer_over_100_rate": 1.2165,
+  "len_ratio_threshold": 3.0,
+  "ngram": 3,
+  "min_repeats": 3
+}

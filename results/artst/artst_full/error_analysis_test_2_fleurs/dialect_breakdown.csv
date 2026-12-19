@@ -1,0 +1,2 @@
+group,n_clips,hours,n_ref_words,wer,cer,wer_ci_lo,wer_ci_hi,sub,del,ins,small_group_flag
+Egyptian_Accented_MSA,428,1.3015,7989,17.5616,6.4614,16.0057,19.2048,1168,91,144,False

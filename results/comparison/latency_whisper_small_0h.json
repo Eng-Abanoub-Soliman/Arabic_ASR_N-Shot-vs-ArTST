@@ -1,0 +1,31 @@
+{
+  "model_name": "whisper_small_0h",
+  "family": "whisper",
+  "test_key": "test_1_cv18",
+  "batch_size": 1,
+  "dtype": "bf16",
+  "gpu": "NVIDIA A100-SXM4-40GB",
+  "checkpoint": "openai/whisper-small",
+  "git_commit": "7c75c00",
+  "timestamp_utc": "2026-12-19T03:30:49.168760+00:00",
+  "modes": {
+    "greedy": {
+      "n_clips": 100,
+      "warmup": 5,
+      "mean_latency_sec": 0.196995,
+      "median_latency_sec": 0.189865,
+      "p95_latency_sec": 0.331986,
+      "mean_audio_sec": 4.1255,
+      "rtf": 0.047751
+    },
+    "beam_5": {
+      "n_clips": 100,
+      "warmup": 5,
+      "mean_latency_sec": 0.265483,
+      "median_latency_sec": 0.25442,
+      "p95_latency_sec": 0.457801,
+      "mean_audio_sec": 4.1255,
+      "rtf": 0.064352
+    }
+  }
+}

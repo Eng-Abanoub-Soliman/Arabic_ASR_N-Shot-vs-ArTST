@@ -1,0 +1,12 @@
+{
+  "train_full_vs_val": {
+    "n_eval_sentences": 2442,
+    "n_overlapping": 563,
+    "pct_overlap": 23.0549
+  },
+  "train_full_vs_test1": {
+    "n_eval_sentences": 2484,
+    "n_overlapping": 385,
+    "pct_overlap": 15.4992
+  }
+}

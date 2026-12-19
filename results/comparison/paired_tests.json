@@ -1,0 +1,20 @@
+{
+  "whisper_full_vs_artst_full__test_1_cv18": {
+    "delta_wer": 4.591674610740387,
+    "ci_lo": 3.801641452417884,
+    "ci_hi": 5.341982093364915,
+    "p_a_better": 0.0
+  },
+  "whisper_full_vs_artst_full__test_2_fleurs": {
+    "delta_wer": 13.881587182375764,
+    "ci_lo": 12.574262074379691,
+    "ci_hi": 15.218903747754553,
+    "p_a_better": 0.0
+  },
+  "whisper_full_vs_artst_full__test_3_mgb3": {
+    "delta_wer": 12.09912217333246,
+    "ci_lo": 10.212034741035495,
+    "ci_hi": 14.568209459852662,
+    "p_a_better": 0.0
+  }
+}

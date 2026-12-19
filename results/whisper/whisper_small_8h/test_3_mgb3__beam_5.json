@@ -1,0 +1,42 @@
+{
+  "model_name": "whisper_small_8h",
+  "family": "whisper",
+  "train_hours": 8.0,
+  "test_key": "test_3_mgb3",
+  "decoding_mode": "beam_5",
+  "n_clips": 2466,
+  "audio_hours": 5.1782,
+  "wer": 68.2,
+  "cer": 34.31,
+  "sub": 0,
+  "del": 0,
+  "ins": 0,
+  "n_ref_words": 0,
+  "n_ref_chars": 0,
+  "n_skipped_empty_ref": 0,
+  "wer_ci95": [
+    66.5,
+    70.09
+  ],
+  "cer_ci95": [
+    32.18,
+    36.61
+  ],
+  "n_empty_pred": 0,
+  "n_clips_truncated_30s": 0,
+  "mean_latency_sec_per_clip": 0.172946,
+  "rtf": 0.022878,
+  "batch_size": 32,
+  "dtype": "bf16",
+  "gpu": "NVIDIA A100-SXM4-40GB",
+  "checkpoint": "/content/drive/MyDrive/Arabic_ASR_Phase2/checkpoints/whisper_8h/final_best",
+  "git_commit": "rebuilt_from_drive",
+  "timestamp_utc": "2026-12-19T03:27:33.397641+00:00",
+  "per_dialect": {
+    "Egyptian_Dialect": {
+      "n_clips": 2466,
+      "wer": 68.2,
+      "cer": 34.31
+    }
+  }
+}

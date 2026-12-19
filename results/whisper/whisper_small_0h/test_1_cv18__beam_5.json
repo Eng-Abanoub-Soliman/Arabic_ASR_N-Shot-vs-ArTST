@@ -1,0 +1,42 @@
+{
+  "model_name": "whisper_small_0h",
+  "family": "whisper",
+  "train_hours": 0.0,
+  "test_key": "test_1_cv18",
+  "decoding_mode": "beam_5",
+  "n_clips": 2484,
+  "audio_hours": 2.9939,
+  "wer": 46.08,
+  "cer": 26.54,
+  "sub": 0,
+  "del": 0,
+  "ins": 0,
+  "n_ref_words": 0,
+  "n_ref_chars": 0,
+  "n_skipped_empty_ref": 0,
+  "wer_ci95": [
+    39.68,
+    53.49
+  ],
+  "cer_ci95": [
+    19.5,
+    34.92
+  ],
+  "n_empty_pred": 0,
+  "n_clips_truncated_30s": 0,
+  "mean_latency_sec_per_clip": 0.181656,
+  "rtf": 0.041866,
+  "batch_size": 32,
+  "dtype": "bf16",
+  "gpu": "NVIDIA A100-SXM4-40GB",
+  "checkpoint": "openai/whisper-small",
+  "git_commit": "rebuilt_from_drive",
+  "timestamp_utc": "2026-12-19T03:26:54.166417+00:00",
+  "per_dialect": {
+    "MSA": {
+      "n_clips": 2484,
+      "wer": 46.08,
+      "cer": 26.54
+    }
+  }
+}

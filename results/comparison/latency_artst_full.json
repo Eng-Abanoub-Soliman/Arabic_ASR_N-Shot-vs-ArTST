@@ -1,0 +1,31 @@
+{
+  "model_name": "artst_full",
+  "family": "artst",
+  "test_key": "test_1_cv18",
+  "batch_size": 1,
+  "dtype": "bf16",
+  "gpu": "NVIDIA A100-SXM4-40GB",
+  "checkpoint": "/content/drive/MyDrive/Arabic_ASR_Phase2/checkpoints/artst_full/final_best",
+  "git_commit": "7c75c00",
+  "timestamp_utc": "2026-12-19T03:35:59.884988+00:00",
+  "modes": {
+    "greedy": {
+      "n_clips": 100,
+      "warmup": 5,
+      "mean_latency_sec": 0.219663,
+      "median_latency_sec": 0.21847,
+      "p95_latency_sec": 0.381429,
+      "mean_audio_sec": 4.1255,
+      "rtf": 0.053245
+    },
+    "beam_5": {
+      "n_clips": 100,
+      "warmup": 5,
+      "mean_latency_sec": 0.276931,
+      "median_latency_sec": 0.268217,
+      "p95_latency_sec": 0.471701,
+      "mean_audio_sec": 4.1255,
+      "rtf": 0.067127
+    }
+  }
+}

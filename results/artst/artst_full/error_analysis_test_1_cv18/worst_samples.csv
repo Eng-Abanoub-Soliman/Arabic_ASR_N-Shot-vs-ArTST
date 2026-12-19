@@ -1,0 +1,21 @@
+sample_id,dataset,dialect,gender,age,duration_sec,reference_raw,prediction_raw,reference_norm,prediction_norm,decoding_mode,inference_time_sec,model_name,n_ref_words,clip_wer,clip_cer
+cv18_test_000715,cv18_test,MSA,unknown,unknown,3.72,هل لديك سيارة ؟,انه لم يكن لديه سيف عليه النظام,هل لديك سيارة,انه لم يكن لديه سيف عليه النظام,greedy,0.018187,artst_full,3,233.3333,161.5385
+cv18_test_001770,cv18_test,MSA,unknown,unknown,5.4,إنها ماهرة جداً.,انما ماري لا شفافة وهم يصاحبون,انها ماهرة جدا,انما ماري لا شفافة وهم يصاحبون,greedy,0.022678,artst_full,3,200.0,150.0
+cv18_test_000733,cv18_test,MSA,unknown,unknown,4.944,.نظف زجاج النافذة بقطعة قماش مبلولة,نمطر الزجاج النافذة بالقلق عرق ما شئت في الكلية,نظف زجاج النافذة بقطعة قماش مبلولة,نمطر الزجاج النافذة بالقلق عرق ما شئت في الكلية,greedy,0.020701,artst_full,6,133.3333,64.7059
+cv18_test_003573,cv18_test,MSA,male_masculine,twenties,3.984,قميصك ملبوس بالمقلوب.,قومي اصدق ملبوسا بالمقبول,قميصك ملبوس بالمقلوب,قومي اصدق ملبوسا بالمقبول,greedy,0.021078,artst_full,3,133.3333,40.0
+cv18_test_008979,cv18_test,MSA,female_feminine,twenties,5.328,حاضَرَ أوجورمان في جامعة Universidad Iberoamericana.,حاضر اوتو معا في جامعة انجليزي ابو مفهمة,حاضر اوجورمان في جامعة,حاضر اوتو معا في جامعة انجليزي ابو مفهمة,greedy,0.024394,artst_full,4,125.0,100.0
+cv18_test_002836,cv18_test,MSA,male_masculine,twenties,4.296,.من محاسن القاموس الإلكتروني أنه سهل الحمل,المخاسر والقانون صار يكتبون عنها واصلا علي الحرمون,من محاسن القاموس الالكتروني انه سهل الحمل,المخاسر والقانون صار يكتبون عنها واصلا علي الحرمون,greedy,0.023739,artst_full,7,114.2857,65.8537
+cv18_test_009080,cv18_test,MSA,male_masculine,teens,7.776,الإجراء البديل هو وضع قسطرة PleurX Pleural أو قسطرة Aspira Drainage.,علي الجوع بديله ووضع قسطرة بليرو او قسطرة اسفيرا درنا,الاجراء البديل هو وضع قسطرة او قسطرة,علي الجوع بديله ووضع قسطرة بليرو او قسطرة اسفيرا درنا,greedy,0.025115,artst_full,7,100.0,83.3333
+cv18_test_009119,cv18_test,MSA,female_feminine,twenties,3.06,قل لعمار بن عما,حينهم وابانا,قل لعمار بن عما,حينهم وابانا,greedy,0.023371,artst_full,4,100.0,80.0
+cv18_test_009194,cv18_test,MSA,unknown,unknown,3.456,هو يأكل الحيوان.,قال ابو هريرة,هو ياكل الحيوان,قال ابو هريرة,greedy,0.019922,artst_full,3,100.0,80.0
+cv18_test_003132,cv18_test,MSA,unknown,unknown,2.904,أريد أن أقود.,هذا نفوذ,اريد ان اقود,هذا نفوذ,greedy,0.024563,artst_full,3,100.0,75.0
+cv18_test_009304,cv18_test,MSA,male_masculine,thirties,3.276,زمن يمر بقوتي وشبابي,في صبر ورخوة شرابه,زمن يمر بقوتي وشبابي,في صبر ورخوة شرابه,greedy,0.01989,artst_full,4,100.0,65.0
+cv18_test_010432,cv18_test,MSA,unknown,unknown,3.78,قد قضينا في العيد يوما سعيدا,كم ترينا حربا قاعدة,قد قضينا في العيد يوما سعيدا,كم ترينا حربا قاعدة,greedy,0.024394,artst_full,6,100.0,64.2857
+cv18_test_000567,cv18_test,MSA,male_masculine,twenties,2.856,لا تقف قربي.,ناطق القرب,لا تقف قربي,ناطق القرب,greedy,0.016916,artst_full,3,100.0,63.6364
+cv18_test_003131,cv18_test,MSA,unknown,unknown,3.216,سبحنا في البحيرة.,سمحنا فرحان,سبحنا في البحيرة,سمحنا فرحان,greedy,0.02492,artst_full,3,100.0,56.25
+cv18_test_009073,cv18_test,MSA,male_masculine,teens,3.708,تم تعطيل كيري طوال المباراة.,لم اطع كيلو كيري تواضع ورا,تم تعطيل كيري طوال المباراة,لم اطع كيلو كيري تواضع ورا,greedy,0.027224,artst_full,5,100.0,55.5556
+cv18_test_003314,cv18_test,MSA,unknown,unknown,3.48,الجميع يتفق معك.,الجميع لن تثقوا بك,الجميع يتفق معك,الجميع لن تثقوا بك,greedy,0.022593,artst_full,3,100.0,53.3333
+cv18_test_003026,cv18_test,MSA,male_masculine,twenties,2.424,.لوني المفضّل هو الأحمر,توم يفضح الاعمر,لوني المفضل هو الاحمر,توم يفضح الاعمر,greedy,0.019155,artst_full,4,100.0,52.381
+cv18_test_007017,cv18_test,MSA,unknown,unknown,4.5,بطل الأبطال من أرض الهرم,وقال الله الطالي الارض الفهرم,بطل الابطال من ارض الهرم,وقال الله الطالي الارض الفهرم,greedy,0.018187,artst_full,5,100.0,50.0
+cv18_test_004900,cv18_test,MSA,male_masculine,thirties,3.996,سيصلى نارا ذات لهب,سيصلع النار من ذات الحد,سيصلي نارا ذات لهب,سيصلع النار من ذات الحد,greedy,0.01829,artst_full,4,100.0,50.0
+cv18_test_003544,cv18_test,MSA,male_masculine,twenties,2.304,رأيي يشبه رأيك.,راي للشهرية,رايي يشبه رايك,راي للشهرية,greedy,0.02219,artst_full,3,100.0,50.0

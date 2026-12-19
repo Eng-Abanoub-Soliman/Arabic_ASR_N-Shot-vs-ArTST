@@ -1,0 +1,18 @@
+{
+  "rule": "lowest_best_val_mini_wer",
+  "winner_run": "artst_full",
+  "winner_checkpoint": "/content/drive/MyDrive/Arabic_ASR_Phase2/checkpoints/artst_full/final_best",
+  "winner_val_mini_wer": 10.5184,
+  "candidates": [
+    {
+      "run_name": "artst_full",
+      "best_val_mini_wer": 10.5184,
+      "final_best_dir": "/content/drive/MyDrive/Arabic_ASR_Phase2/checkpoints/artst_full/final_best"
+    },
+    {
+      "run_name": "artst_full_lr2e5",
+      "best_val_mini_wer": 12.0398,
+      "final_best_dir": "/content/drive/MyDrive/Arabic_ASR_Phase2/checkpoints/artst_full_lr2e5/final_best"
+    }
+  ]
+}

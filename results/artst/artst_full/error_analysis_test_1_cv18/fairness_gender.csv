@@ -1,0 +1,4 @@
+group,n_clips,n_speakers,hours,n_ref_words,wer,cer,wer_ci_lo,wer_ci_hi,sub,del,ins,small_group_flag
+female_feminine,389,63,0.479,2145,12.028,3.8523,9.7388,14.764,227,12,19,False
+male_masculine,1061,218,1.265,5365,14.7996,5.3233,12.6359,17.0478,683,54,57,False
+unknown,1034,399,1.2499,5078,16.4238,5.7167,14.5872,18.4189,729,51,54,False

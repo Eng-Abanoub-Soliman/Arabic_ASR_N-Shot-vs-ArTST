@@ -1,0 +1,31 @@
+{
+  "model_name": "whisper_small_full",
+  "family": "whisper",
+  "test_key": "test_1_cv18",
+  "batch_size": 1,
+  "dtype": "bf16",
+  "gpu": "NVIDIA A100-SXM4-40GB",
+  "checkpoint": "/content/drive/MyDrive/Arabic_ASR_Phase2/checkpoints/whisper_full/final_best",
+  "git_commit": "7c75c00",
+  "timestamp_utc": "2026-12-19T03:32:40.001751+00:00",
+  "modes": {
+    "greedy": {
+      "n_clips": 100,
+      "warmup": 5,
+      "mean_latency_sec": 0.18184,
+      "median_latency_sec": 0.176696,
+      "p95_latency_sec": 0.314216,
+      "mean_audio_sec": 4.1255,
+      "rtf": 0.044077
+    },
+    "beam_5": {
+      "n_clips": 100,
+      "warmup": 5,
+      "mean_latency_sec": 0.245635,
+      "median_latency_sec": 0.237809,
+      "p95_latency_sec": 0.400374,
+      "mean_audio_sec": 4.1255,
+      "rtf": 0.059541
+    }
+  }
+}

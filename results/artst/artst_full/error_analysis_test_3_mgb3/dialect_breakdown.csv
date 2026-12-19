@@ -1,0 +1,2 @@
+group,n_clips,hours,n_ref_words,wer,cer,wer_ci_lo,wer_ci_hi,sub,del,ins,small_group_flag
+Egyptian_Dialect,2466,5.1782,45681,60.9794,29.7039,59.8228,62.1887,19435,7272,1149,False

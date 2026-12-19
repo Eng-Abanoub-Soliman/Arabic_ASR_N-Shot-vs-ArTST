@@ -1,0 +1,42 @@
+{
+  "model_name": "artst_zeroshot",
+  "family": "artst",
+  "train_hours": 0.0,
+  "test_key": "test_1_cv18",
+  "decoding_mode": "greedy",
+  "n_clips": 2484,
+  "audio_hours": 2.9939,
+  "wer": 119.82,
+  "cer": 108.11,
+  "sub": 2991,
+  "del": 251,
+  "ins": 11841,
+  "n_ref_words": 12588,
+  "n_ref_chars": 62241,
+  "n_skipped_empty_ref": 0,
+  "wer_ci95": [
+    108.4,
+    131.89
+  ],
+  "cer_ci95": [
+    96.2,
+    120.9
+  ],
+  "n_empty_pred": 0,
+  "n_clips_truncated_30s": 0,
+  "mean_latency_sec_per_clip": 0.101143,
+  "rtf": 0.02331,
+  "batch_size": 32,
+  "dtype": "bf16",
+  "gpu": "NVIDIA A100-SXM4-80GB",
+  "checkpoint": "MBZUAI/artst_asr",
+  "git_commit": "707f2e6",
+  "timestamp_utc": "2026-12-19T00:52:21.680211+00:00",
+  "per_dialect": {
+    "MSA": {
+      "n_clips": 2484,
+      "wer": 119.82,
+      "cer": 108.11
+    }
+  }
+}

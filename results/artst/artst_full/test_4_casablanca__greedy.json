@@ -1,0 +1,77 @@
+{
+  "model_name": "artst_full",
+  "family": "artst",
+  "train_hours": 32.396,
+  "test_key": "test_4_casablanca",
+  "decoding_mode": "greedy",
+  "n_clips": 3468,
+  "audio_hours": 3.9923,
+  "wer": 94.23,
+  "cer": 57.17,
+  "sub": 0,
+  "del": 0,
+  "ins": 0,
+  "n_ref_words": 0,
+  "n_ref_chars": 0,
+  "n_skipped_empty_ref": 0,
+  "wer_ci95": [
+    91.4,
+    97.48
+  ],
+  "cer_ci95": [
+    54.22,
+    60.26
+  ],
+  "n_empty_pred": 0,
+  "n_clips_truncated_30s": 0,
+  "mean_latency_sec_per_clip": 0.078576,
+  "rtf": 0.01896,
+  "batch_size": 32,
+  "dtype": "bf16",
+  "gpu": "NVIDIA A100-SXM4-40GB",
+  "checkpoint": "/content/drive/MyDrive/Arabic_ASR_Phase2/checkpoints/artst_full/final_best",
+  "git_commit": "rebuilt_from_drive",
+  "timestamp_utc": "2026-12-19T03:26:50.480004+00:00",
+  "per_dialect": {
+    "Algeria": {
+      "n_clips": 453,
+      "wer": 106.02,
+      "cer": 66.52
+    },
+    "Egypt": {
+      "n_clips": 431,
+      "wer": 100.11,
+      "cer": 64.53
+    },
+    "Jordan": {
+      "n_clips": 431,
+      "wer": 75.39,
+      "cer": 40.58
+    },
+    "Mauritania": {
+      "n_clips": 496,
+      "wer": 99.89,
+      "cer": 63.67
+    },
+    "Morocco": {
+      "n_clips": 509,
+      "wer": 102.91,
+      "cer": 64.47
+    },
+    "Palestine": {
+      "n_clips": 341,
+      "wer": 81.41,
+      "cer": 42.3
+    },
+    "UAE": {
+      "n_clips": 432,
+      "wer": 84.28,
+      "cer": 47.69
+    },
+    "Yemen": {
+      "n_clips": 375,
+      "wer": 100.3,
+      "cer": 62.97
+    }
+  }
+}

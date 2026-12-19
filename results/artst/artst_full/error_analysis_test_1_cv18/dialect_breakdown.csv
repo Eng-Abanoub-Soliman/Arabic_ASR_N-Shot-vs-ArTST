@@ -1,0 +1,2 @@
+group,n_clips,hours,n_ref_words,wer,cer,wer_ci_lo,wer_ci_hi,sub,del,ins,small_group_flag
+MSA,2484,2.9939,12588,14.9825,5.2281,14.0973,15.8664,1639,117,130,False

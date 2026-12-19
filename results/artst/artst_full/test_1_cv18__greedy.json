@@ -1,0 +1,42 @@
+{
+  "model_name": "artst_full",
+  "family": "artst",
+  "train_hours": 32.396,
+  "test_key": "test_1_cv18",
+  "decoding_mode": "greedy",
+  "n_clips": 2484,
+  "audio_hours": 2.9939,
+  "wer": 14.98,
+  "cer": 5.23,
+  "sub": 1639,
+  "del": 117,
+  "ins": 130,
+  "n_ref_words": 12588,
+  "n_ref_chars": 62241,
+  "n_skipped_empty_ref": 0,
+  "wer_ci95": [
+    14.1,
+    15.87
+  ],
+  "cer_ci95": [
+    4.83,
+    5.62
+  ],
+  "n_empty_pred": 0,
+  "n_clips_truncated_30s": 0,
+  "mean_latency_sec_per_clip": 0.021767,
+  "rtf": 0.005017,
+  "batch_size": 32,
+  "dtype": "bf16",
+  "gpu": "NVIDIA A100-SXM4-80GB",
+  "checkpoint": "/content/drive/MyDrive/Arabic_ASR_Phase2/checkpoints/artst_full/final_best",
+  "git_commit": "707f2e6",
+  "timestamp_utc": "2026-12-19T01:11:48.019662+00:00",
+  "per_dialect": {
+    "MSA": {
+      "n_clips": 2484,
+      "wer": 14.98,
+      "cer": 5.23
+    }
+  }
+}
