@@ -1,0 +1,1775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Arabic ASR on Common Voice 18 — N-Shot Whisper-small vs. ArTST</title>
+<style>
+  :root {
+    --bg-0: #060b16;
+    --bg-1: #0c1426;
+    --bg-2: #121d36;
+    --card: rgba(18, 29, 54, 0.78);
+    --card-strong: rgba(22, 35, 64, 0.92);
+    --border: rgba(148, 163, 184, 0.16);
+    --border-hi: rgba(148, 163, 184, 0.34);
+    --text: #f8fafc;
+    --text-2: #cbd5e1;
+    --muted: #94a3b8;
+    --cyan: #38bdf8;
+    --cyan-soft: rgba(56, 189, 248, 0.15);
+    --emerald: #34d399;
+    --emerald-soft: rgba(52, 211, 153, 0.15);
+    --amber: #fbbf24;
+    --amber-soft: rgba(251, 191, 36, 0.15);
+    --rose: #fb7185;
+    --rose-soft: rgba(251, 113, 133, 0.15);
+    --violet: #a78bfa;
+    --violet-soft: rgba(167, 139, 250, 0.15);
+    --radius: 16px;
+    --radius-sm: 10px;
+    --font-sans: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    --font-mono: 'Cascadia Code', 'Fira Code', Consolas, ui-monospace, monospace;
+    --font-ar: 'Segoe UI', Tahoma, Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: var(--bg-0);
+    color: var(--text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+
+  /* Ambient background */
+  .bg-fx {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background:
+      radial-gradient(900px 520px at 12% 10%, rgba(56, 189, 248, 0.10), transparent 60%),
+      radial-gradient(820px 520px at 88% 85%, rgba(52, 211, 153, 0.10), transparent 60%),
+      radial-gradient(600px 400px at 50% 45%, rgba(167, 139, 250, 0.04), transparent 70%),
+      linear-gradient(180deg, #070d1b 0%, #0b1324 100%);
+  }
+  .bg-grid {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: 0.22;
+    background-image:
+      linear-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: radial-gradient(ellipse 85% 80% at 50% 50%, black 40%, transparent 100%);
+  }
+
+  /* Top progress bar */
+  .progress-track {
+    position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 50;
+    background: rgba(148, 163, 184, 0.12);
+  }
+  .progress-fill {
+    height: 100%; width: 10%;
+    background: linear-gradient(90deg, var(--cyan), var(--emerald));
+    transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* Top HUD */
+  .top-hud {
+    position: fixed; top: 14px; left: 28px; right: 28px; z-index: 40;
+    display: flex; align-items: center; justify-content: space-between;
+    pointer-events: none;
+  }
+  .top-hud > * { pointer-events: auto; }
+
+  .brand-pill {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 6px 14px; border-radius: 999px;
+    background: rgba(15, 23, 42, 0.72); border: 1px solid var(--border);
+    backdrop-filter: blur(10px);
+    font-size: 12.5px; color: var(--text-2); letter-spacing: 0.02em;
+  }
+  .brand-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--cyan), var(--emerald));
+    box-shadow: 0 0 10px rgba(52, 211, 153, 0.7);
+  }
+
+  .hud-right { display: flex; align-items: center; gap: 10px; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 12px; border-radius: 999px;
+    font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    border: 1px solid transparent;
+  }
+  .badge-joint { background: var(--violet-soft); color: #ddd6fe; border-color: rgba(167, 139, 250, 0.35); }
+  .badge-track-a { background: var(--cyan-soft); color: #bae6fd; border-color: rgba(56, 189, 248, 0.4); }
+  .badge-track-b { background: var(--emerald-soft); color: #a7f3d0; border-color: rgba(52, 211, 153, 0.4); }
+  .badge-demo { background: var(--amber-soft); color: #fde68a; border-color: rgba(251, 191, 36, 0.4); }
+  .badge-appendix { background: var(--rose-soft); color: #fecdd3; border-color: rgba(251, 113, 133, 0.4); }
+
+  .timer-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 5px 13px; border-radius: 999px; cursor: pointer;
+    background: rgba(15, 23, 42, 0.78); border: 1px solid var(--border);
+    font-family: var(--font-mono); font-size: 13px; font-weight: 600; color: var(--text-2);
+    backdrop-filter: blur(10px); transition: all 0.2s;
+  }
+  .timer-pill:hover { border-color: var(--border-hi); color: var(--text); }
+  .timer-pill.running { border-color: rgba(52, 211, 153, 0.45); color: var(--emerald); }
+  .timer-pill.warn { border-color: rgba(251, 191, 36, 0.65); color: var(--amber); background: rgba(251, 191, 36, 0.12); }
+  .timer-pill.over { border-color: rgba(251, 113, 133, 0.8); color: var(--rose); background: rgba(251, 113, 133, 0.16); }
+
+  /* Deck & Slides */
+  .deck {
+    position: relative; z-index: 10;
+    width: 100vw; height: 100vh;
+  }
+
+  .slide {
+    position: absolute; inset: 0;
+    padding: 62px 46px 76px;
+    display: flex; flex-direction: column; justify-content: center;
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transform: translateY(14px) scale(0.992);
+    transition: opacity 0.32s ease, transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.32s;
+  }
+  .slide.active {
+    opacity: 1; visibility: visible; pointer-events: auto;
+    transform: translateY(0) scale(1);
+  }
+
+  .slide-inner {
+    width: 100%; max-width: 1320px; margin: 0 auto;
+    height: 100%; max-height: 760px;
+    display: flex; flex-direction: column; justify-content: center; gap: 16px;
+  }
+
+  /* Typography */
+  .eyebrow {
+    font-size: 12.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--cyan); margin-bottom: 4px;
+  }
+  .eyebrow.emerald { color: var(--emerald); }
+  .eyebrow.amber { color: var(--amber); }
+  .eyebrow.violet { color: var(--violet); }
+  .eyebrow.rose { color: var(--rose); }
+
+  h1 {
+    font-size: clamp(30px, 3.6vw, 48px);
+    font-weight: 800; line-height: 1.12; letter-spacing: -0.025em;
+  }
+  h2 {
+    font-size: clamp(23px, 2.4vw, 33px);
+    font-weight: 800; line-height: 1.16; letter-spacing: -0.02em;
+  }
+  h3 {
+    font-size: 16px; font-weight: 700; letter-spacing: -0.01em; color: var(--text);
+  }
+  .subtitle {
+    font-size: clamp(14px, 1.25vw, 17px); color: var(--text-2); line-height: 1.48;
+  }
+  .grad-text {
+    background: linear-gradient(100deg, #e0f2fe 0%, var(--cyan) 42%, var(--emerald) 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .mono { font-family: var(--font-mono); }
+  .ar { font-family: var(--font-ar); direction: rtl; unicode-bidi: isolate; }
+
+  /* Layout helpers */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: stretch; }
+  .grid-2-wide { display: grid; grid-template-columns: 1.22fr 0.78fr; gap: 18px; align-items: stretch; }
+  .grid-2-right { display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 18px; align-items: stretch; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .flex-between { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+
+  /* Cards */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 12px 32px rgba(2, 6, 23, 0.35);
+  }
+  .card-sm { padding: 13px 16px; border-radius: var(--radius-sm); }
+  .card-cyan { border-color: rgba(56, 189, 248, 0.32); background: linear-gradient(180deg, rgba(56, 189, 248, 0.08), rgba(18, 29, 54, 0.82)); }
+  .card-emerald { border-color: rgba(52, 211, 153, 0.35); background: linear-gradient(180deg, rgba(52, 211, 153, 0.09), rgba(18, 29, 54, 0.82)); }
+  .card-amber { border-color: rgba(251, 191, 36, 0.35); background: linear-gradient(180deg, rgba(251, 191, 36, 0.08), rgba(18, 29, 54, 0.82)); }
+  .card-rose { border-color: rgba(251, 113, 133, 0.35); background: linear-gradient(180deg, rgba(251, 113, 133, 0.08), rgba(18, 29, 54, 0.82)); }
+
+  /* KPI numbers */
+  .kpi-val {
+    font-size: clamp(26px, 2.8vw, 38px); font-weight: 800; line-height: 1.05;
+    font-family: var(--font-mono); letter-spacing: -0.03em;
+  }
+  .kpi-label { font-size: 12.5px; color: var(--muted); margin-top: 5px; line-height: 1.35; }
+  .c-cyan { color: var(--cyan); }
+  .c-emerald { color: var(--emerald); }
+  .c-amber { color: var(--amber); }
+  .c-rose { color: var(--rose); }
+  .c-violet { color: var(--violet); }
+
+  /* Pill toggles & buttons */
+  .toggle-group {
+    display: inline-flex; padding: 4px; border-radius: 12px;
+    background: rgba(6, 11, 22, 0.72); border: 1px solid var(--border);
+    gap: 4px;
+  }
+  .toggle-btn {
+    border: none; background: transparent; color: var(--muted);
+    padding: 7px 14px; border-radius: 8px; cursor: pointer;
+    font-size: 12.5px; font-weight: 700; transition: all 0.2s;
+    font-family: var(--font-sans);
+  }
+  .toggle-btn:hover { color: var(--text); }
+  .toggle-btn.active {
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.24), rgba(52, 211, 153, 0.24));
+    color: var(--text); box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45);
+  }
+  .toggle-btn.active-emerald {
+    background: rgba(52, 211, 153, 0.22);
+    color: #ecfdf5; box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.55);
+  }
+  .toggle-btn.active-rose {
+    background: rgba(251, 113, 133, 0.22);
+    color: #fff1f2; box-shadow: inset 0 0 0 1px rgba(251, 113, 133, 0.55);
+  }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 9px 16px; border-radius: 10px; cursor: pointer;
+    font-size: 13px; font-weight: 700; border: 1px solid var(--border-hi);
+    background: rgba(30, 41, 59, 0.85); color: var(--text);
+    transition: all 0.18s; text-decoration: none; font-family: var(--font-sans);
+  }
+  .btn:hover { background: rgba(51, 65, 85, 0.95); transform: translateY(-1px); }
+  .btn-primary {
+    background: linear-gradient(135deg, #0284c7, #059669); border-color: transparent; color: #fff;
+  }
+  .btn-primary:hover { filter: brightness(1.1); }
+
+  /* Lists */
+  .clean-list { list-style: none; display: flex; flex-direction: column; gap: 9px; }
+  .clean-list li {
+    font-size: 14px; color: var(--text-2); line-height: 1.44;
+    padding-left: 18px; position: relative;
+  }
+  .clean-list li::before {
+    content: ""; position: absolute; left: 0; top: 8px;
+    width: 7px; height: 7px; border-radius: 50%; background: var(--cyan);
+  }
+  .clean-list.emerald li::before { background: var(--emerald); }
+  .clean-list.amber li::before { background: var(--amber); }
+  .clean-list.rose li::before { background: var(--rose); }
+  .clean-list li strong { color: var(--text); }
+
+  /* Tables */
+  table.data-table {
+    width: 100%; border-collapse: collapse; font-size: 13px;
+  }
+  table.data-table th {
+    text-align: left; padding: 8px 10px;
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);
+    border-bottom: 1px solid var(--border-hi);
+  }
+  table.data-table td {
+    padding: 7px 10px; border-bottom: 1px solid rgba(148, 163, 184, 0.10);
+    color: var(--text-2);
+  }
+  table.data-table tr:last-child td { border-bottom: none; }
+  table.data-table td.num, table.data-table th.num { text-align: right; font-family: var(--font-mono); }
+  table.data-table tr.hi-row td { background: rgba(52, 211, 153, 0.10); color: var(--text); font-weight: 700; }
+  table.data-table tr.hi-cyan td { background: rgba(56, 189, 248, 0.10); color: var(--text); font-weight: 700; }
+  .win-cell { color: var(--emerald) !important; font-weight: 800; }
+  .cyan-cell { color: var(--cyan) !important; font-weight: 800; }
+  .rose-cell { color: var(--rose) !important; font-weight: 700; }
+
+  /* Pipeline flow diagram */
+  .flow-row {
+    display: flex; align-items: center; gap: 8px; flex-wrap: nowrap;
+  }
+  .flow-node {
+    flex: 1; padding: 11px 10px; border-radius: 12px; text-align: center;
+    background: rgba(15, 23, 42, 0.9); border: 1px solid var(--border);
+  }
+  .flow-node.frozen { border-color: rgba(251, 191, 36, 0.5); background: rgba(251, 191, 36, 0.08); }
+  .flow-node.cyan { border-color: rgba(56, 189, 248, 0.45); background: rgba(56, 189, 248, 0.09); }
+  .flow-node.emerald { border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.09); }
+  .flow-title { font-size: 12.5px; font-weight: 700; color: var(--text); }
+  .flow-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  .flow-arrow { color: var(--muted); font-weight: 800; font-size: 16px; flex: 0 0 auto; }
+
+  /* Normalizer interactive box */
+  .norm-input {
+    width: 100%; padding: 10px 14px; border-radius: 10px;
+    background: rgba(6, 11, 22, 0.85); border: 1px solid var(--border-hi);
+    color: var(--text); font-size: 17px; font-family: var(--font-ar);
+    direction: rtl; outline: none;
+  }
+  .norm-input:focus { border-color: var(--cyan); }
+  .norm-out {
+    padding: 11px 14px; border-radius: 10px; min-height: 46px;
+    background: rgba(52, 211, 153, 0.09); border: 1px solid rgba(52, 211, 153, 0.35);
+    color: #d1fae5; font-size: 17px; font-family: var(--font-ar); direction: rtl;
+  }
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 600;
+    background: rgba(30, 41, 59, 0.85); border: 1px solid var(--border); color: var(--text-2);
+  }
+  .chip-btn { cursor: pointer; transition: all 0.15s; }
+  .chip-btn:hover { border-color: var(--cyan); color: var(--text); }
+
+  /* SVG chart container */
+  .chart-wrap {
+    width: 100%; position: relative;
+  }
+  .chart-tooltip {
+    position: absolute; pointer-events: none; opacity: 0;
+    padding: 8px 12px; border-radius: 10px; font-size: 12px;
+    background: rgba(6, 11, 22, 0.95); border: 1px solid var(--border-hi);
+    color: var(--text); box-shadow: 0 10px 24px rgba(0,0,0,0.5);
+    transition: opacity 0.15s; z-index: 20; white-space: nowrap;
+  }
+
+  /* Video Dropzone / Player */
+  .video-shell {
+    position: relative; width: 100%; aspect-ratio: 16 / 9;
+    border-radius: 14px; overflow: hidden;
+    background: #030712; border: 1px solid var(--border-hi);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .video-shell video {
+    width: 100%; height: 100%; object-fit: contain; display: none; background: #000;
+  }
+  .video-shell.has-video video { display: block; }
+  .video-shell.has-video .video-placeholder { display: none; }
+  .video-placeholder {
+    text-align: center; padding: 28px; display: flex; flex-direction: column;
+    align-items: center; gap: 12px; max-width: 460px;
+  }
+  .video-shell.drag-over { border-color: var(--emerald); background: rgba(52, 211, 153, 0.08); }
+
+  /* Bottom navigation dock */
+  .bottom-dock {
+    position: fixed; bottom: 14px; left: 28px; right: 28px; z-index: 40;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .dock-group {
+    display: flex; align-items: center; gap: 6px;
+    padding: 5px 8px; border-radius: 14px;
+    background: rgba(15, 23, 42, 0.80); border: 1px solid var(--border);
+    backdrop-filter: blur(12px);
+  }
+  .nav-pill {
+    border: none; background: transparent; color: var(--muted);
+    padding: 6px 11px; border-radius: 9px; font-size: 12px; font-weight: 700;
+    cursor: pointer; transition: all 0.18s; font-family: var(--font-sans);
+  }
+  .nav-pill:hover { color: var(--text); background: rgba(148, 163, 184, 0.10); }
+  .nav-pill.active { color: var(--text); background: rgba(56, 189, 248, 0.18); box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.4); }
+  .nav-pill.appendix-pill.active { background: rgba(251, 113, 133, 0.18); box-shadow: inset 0 0 0 1px rgba(251, 113, 133, 0.45); color: #ffe4e6; }
+
+  .icon-btn {
+    border: none; background: rgba(30, 41, 59, 0.7); color: var(--text-2);
+    width: 32px; height: 32px; border-radius: 8px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700; transition: all 0.15s;
+  }
+  .icon-btn:hover { background: rgba(56, 189, 248, 0.25); color: var(--text); }
+  .slide-counter {
+    font-family: var(--font-mono); font-size: 12.5px; color: var(--text-2); padding: 0 8px;
+  }
+
+  /* Speaker Notes Drawer */
+  .notes-drawer {
+    position: fixed; right: 28px; bottom: 68px; width: 410px; max-width: calc(100vw - 56px);
+    z-index: 45; padding: 16px 18px; border-radius: 14px;
+    background: rgba(9, 15, 30, 0.95); border: 1px solid rgba(56, 189, 248, 0.4);
+    box-shadow: 0 18px 45px rgba(0, 0, 0, 0.65); backdrop-filter: blur(14px);
+    transform: translateY(18px); opacity: 0; pointer-events: none; transition: all 0.22s ease;
+  }
+  .notes-drawer.open { transform: translateY(0); opacity: 1; pointer-events: auto; }
+  .notes-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .notes-body { font-size: 13px; color: var(--text-2); line-height: 1.5; }
+  .notes-body ul { margin-left: 16px; margin-top: 6px; display: flex; flex-direction: column; gap: 5px; }
+
+  /* Horizontal bar rows */
+  .hbar-row { display: grid; grid-template-columns: 104px 1fr 118px; align-items: center; gap: 10px; margin-bottom: 7px; }
+  .hbar-label { font-size: 12.5px; font-weight: 700; color: var(--text-2); }
+  .hbar-tracks { display: flex; flex-direction: column; gap: 3px; }
+  .hbar-track { height: 9px; border-radius: 5px; background: rgba(148, 163, 184, 0.10); overflow: hidden; }
+  .hbar-fill { height: 100%; border-radius: 5px; transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+  .hbar-vals { font-family: var(--font-mono); font-size: 11.5px; text-align: right; color: var(--text-2); }
+
+  /* Stacked error bar */
+  .sdi-row { margin-bottom: 13px; }
+  .sdi-track {
+    height: 24px; width: 100%; border-radius: 8px; overflow: hidden;
+    background: rgba(148, 163, 184, 0.10); display: flex;
+  }
+  .sdi-seg {
+    height: 100%; display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-mono); font-size: 11px; font-weight: 800; color: #06101f;
+    transition: width 0.45s ease;
+  }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .footnote { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+  .kbd {
+    display: inline-block; padding: 1px 6px; border-radius: 5px; font-family: var(--font-mono);
+    font-size: 11px; background: rgba(30, 41, 59, 0.9); border: 1px solid var(--border-hi); color: var(--text-2);
+  }
+
+  /* Responsive safety */
+  @media (max-width: 1024px) {
+    .slide { padding: 58px 22px 70px; overflow-y: auto; }
+    .grid-2, .grid-2-wide, .grid-2-right, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+    .section-nav { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="bg-fx"></div>
+<div class="bg-grid"></div>
+<div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+
+<!-- TOP HUD -->
+<header class="top-hud">
+  <div class="brand-pill">
+    <span class="brand-dot"></span>
+    <span><strong>Arabic ASR Phase 2</strong> · Alexandria University</span>
+  </div>
+  <div class="hud-right">
+    <span class="badge badge-joint" id="slideBadge">JOINT</span>
+    <button class="timer-pill" id="timerBtn" title="Click or press T to Start/Pause 10:00 timer · Double-click or press R to Reset">
+      <span>⏱</span><span id="timerText">10:00</span>
+    </button>
+  </div>
+</header>
+
+<!-- SLIDE DECK -->
+<main class="deck" id="deck">
+
+  <!-- ==================== SLIDE 1: TITLE ==================== -->
+  <section class="slide active" data-section="0" data-badge="JOINT" data-badge-class="badge-joint" data-time="0:30"
+    data-notes="Hook (~30s): Published Arabic ASR WERs can't be compared directly because papers use different splits, normalizers, and decoding budgets. We built ONE leak-free controlled benchmark comparing N-Shot Whisper-small (Track A) against ArTST (Track B) across 4 Arabic test sets.">
+    <div class="slide-inner">
+      <div>
+        <div class="eyebrow">Speech Recognition System — Phase 2 Defense · December 2026</div>
+        <h1><span class="grad-text">Arabic ASR on Common Voice 18:</span><br/>N-Shot Whisper-small vs. ArTST</h1>
+        <p class="subtitle" style="margin-top:12px; max-width:900px;">
+          A controlled, speaker-disjoint comparative study of multilingual N-shot adaptation (<strong>Track A</strong>: <span class="mono c-cyan">openai/whisper-small</span>) vs. Arabic-pretrained SpeechT5 fine-tuning (<strong>Track B</strong>: <span class="mono c-emerald">MBZUAI/artst_asr</span>) under one unified audio, normalization, and scoring protocol.
+        </p>
+      </div>
+
+      <div class="grid-3" style="margin-top:6px;">
+        <div class="card card-emerald">
+          <div class="kpi-val c-emerald">14.98%</div>
+          <div class="kpi-label"><strong>ArTST Full Test 1 WER</strong> (greedy; <span class="mono">14.40%</span> beam-10) — <strong>−4.59 pp</strong> below Whisper-small Full (<span class="mono">p &lt; 0.001</span>)</div>
+        </div>
+        <div class="card card-cyan">
+          <div class="kpi-val c-cyan">−21.29 pp</div>
+          <div class="kpi-label"><strong>Whisper-small N-Shot Gain</strong> on Test 1 (<span class="mono">40.86% → 19.57%</span>), with <strong>−9.00 pp</strong> gained in just 1 hour</div>
+        </div>
+        <div class="card">
+          <div class="kpi-val" style="color:#e2e8f0;">4 Tests · 9 Models</div>
+          <div class="kpi-label"><strong>100% Controlled Protocol:</strong> 16 kHz mono, 1 normalizer, <strong>0 speaker overlap</strong> across 8,846 eval clips</div>
+        </div>
+      </div>
+
+      <div class="card card-sm" style="margin-top:4px;">
+        <div class="flex-between">
+          <div>
+            <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.09em; color:var(--muted); margin-bottom:4px;">Faculty of Engineering, Alexandria University — Team</div>
+            <div style="display:flex; gap:18px; flex-wrap:wrap; font-size:13.5px; color:var(--text-2);">
+              <span><strong style="color:var(--cyan);">Abanoub Soliman Naeim</strong> <span class="mono" style="color:var(--muted);">(8681)</span></span>
+              <span><strong style="color:var(--cyan);">Yousef Ibrahim Saad</strong> <span class="mono" style="color:var(--muted);">(9135)</span></span>
+              <span><strong style="color:var(--emerald);">Begad Mohamed Hamdy</strong> <span class="mono" style="color:var(--muted);">(8584)</span></span>
+              <span><strong style="color:var(--emerald);">Adham Zakaria Mohamed</strong> <span class="mono" style="color:var(--muted);">(8648)</span></span>
+            </div>
+          </div>
+          <div style="font-size:12px; color:var(--muted);">
+            <span class="kbd">←</span> <span class="kbd">→</span> Navigate · <span class="kbd">T</span> Timer · <span class="kbd">N</span> Notes · <span class="kbd">A</span> Q&amp;A
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 2: DATA & PROTOCOL ==================== -->
+  <section class="slide" data-section="0" data-badge="JOINT" data-badge-class="badge-joint" data-time="1:30"
+    data-notes="Explain (~1:30): Both tracks share ONE locked pipeline: 16 kHz mono float32, 1-15s train filter, identical Arabic normalizer (click a preset to demo live!), and zero speaker overlap across CV-18 splits. Highlight our 2 upfront data caveats: 23 training speakers vs 642 test speakers, and 15.5% prompt overlap which we isolate via an unseen-prompt evaluation.">
+    <div class="slide-inner">
+      <div>
+        <div class="eyebrow violet">Section 1 · Controlled Experimental Protocol</div>
+        <h2>One Shared Pipeline, Zero Leakage, Four Arabic Benchmarks</h2>
+      </div>
+
+      <!-- Shared Pipeline Flow -->
+      <div class="flow-row">
+        <div class="flow-node">
+          <div class="flow-title">16 kHz Mono</div>
+          <div class="flow-sub">float32 · peak-safe</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node">
+          <div class="flow-title">Duration Filter</div>
+          <div class="flow-sub">Train 1–15s · Eval ≤30s</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node emerald">
+          <div class="flow-title">Shared Normalizer</div>
+          <div class="flow-sub">NFKC · no Tashkeel · keep ة</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node cyan">
+          <div class="flow-title">Locked Manifests</div>
+          <div class="flow-sub">0 speaker overlap</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node">
+          <div class="flow-title">Corpus WER/CER</div>
+          <div class="flow-sub">Bootstrap 95% CIs</div>
+        </div>
+      </div>
+
+      <div class="grid-2-wide">
+        <!-- Locked Splits Table -->
+        <div class="card">
+          <div class="flex-between" style="margin-bottom:8px;">
+            <h3>Locked Dataset Splits &amp; Zero-Shot Benchmarks</h3>
+            <span class="chip">Seed 42 · Verified</span>
+          </div>
+          <table class="data-table">
+            <thead>
+              <tr><th>Split / Test</th><th>Dataset (Domain)</th><th class="num">Clips</th><th class="num">Hours</th><th class="num">Spk</th></tr>
+            </thead>
+            <tbody>
+              <tr class="hi-cyan"><td>Train Full</td><td>Common Voice 18 (MSA)</td><td class="num">28,407</td><td class="num">32.40</td><td class="num">23</td></tr>
+              <tr><td>Train N-Shot</td><td>Nested 1h / 2h / 4h / 8h / 16h</td><td class="num">839–13.9k</td><td class="num">1–16</td><td class="num">23</td></tr>
+              <tr><td>Val / Val-Mini</td><td>Common Voice 18 (Early stop)</td><td class="num">2,442 / 1k</td><td class="num">3.00</td><td class="num">62</td></tr>
+              <tr class="hi-row"><td>Test 1 (In-Dom)</td><td>Common Voice 18 (MSA)</td><td class="num">2,484</td><td class="num">3.00</td><td class="num">642</td></tr>
+              <tr><td>Test 2 (0-Shot)</td><td>FLEURS <span class="mono">ar_eg</span> (Accented MSA)</td><td class="num">428</td><td class="num">1.30</td><td class="num">–</td></tr>
+              <tr><td>Test 3 (0-Shot)</td><td>MGB-3 (Egyptian Dialect)</td><td class="num">2,466</td><td class="num">5.18</td><td class="num">–</td></tr>
+              <tr><td>Test 4 (0-Shot)</td><td>Casablanca (8 Arab Countries)</td><td class="num">3,468</td><td class="num">3.99</td><td class="num">–</td></tr>
+            </tbody>
+          </table>
+          <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+            <span class="chip" style="border-color:rgba(251,191,36,0.45); color:#fde68a;">⚠ 23 train speakers vs. 642 test speakers</span>
+            <span class="chip" style="border-color:rgba(251,191,36,0.45); color:#fde68a;">⚠ 15.50% Test 1 prompt overlap → tracked via Unseen split</span>
+          </div>
+        </div>
+
+        <!-- Interactive Arabic Normalizer Sandbox -->
+        <div class="card" style="display:flex; flex-direction:column; justify-content:space-between; gap:10px;">
+          <div>
+            <div class="flex-between" style="margin-bottom:8px;">
+              <h3>Interactive Arabic Normalizer</h3>
+              <span class="chip" style="color:var(--emerald); border-color:rgba(52,211,153,0.4);">Live JS Mirror</span>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+              <button class="chip chip-btn" onclick="setNormPreset(0)">Tashkeel &amp; Alef</button>
+              <button class="chip chip-btn" onclick="setNormPreset(1)">Digits &amp; Punct</button>
+              <button class="chip chip-btn" onclick="setNormPreset(2)">Teh Marbuta (ة≠ه)</button>
+            </div>
+            <label style="font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:0.07em;">Raw Transcript Input (editable)</label>
+            <input id="normInput" class="norm-input" value="إِنَّ أَلْإِسْكَنْدَرِيَّةَ جَمِيلَةٌ في عام ٢٠٢٦! (100%)" oninput="runNormalizer()" style="margin-top:4px;" />
+            <label style="font-size:11px; color:var(--emerald); text-transform:uppercase; letter-spacing:0.07em; display:block; margin-top:10px;">Normalized Output (<span class="mono">reference_norm</span>)</label>
+            <div id="normOutput" class="norm-out" style="margin-top:4px;"></div>
+          </div>
+          <div class="footnote">
+            Rules (<span class="mono">data_config.yaml</span>): NFKC · strip Tashkeel &amp; Tatweel · <span class="ar">أ/إ/آ → ا</span> · <span class="ar">ى → ي</span> · Eastern/Persian digits → ASCII · strip punct/Latin (keep <span class="mono">% @</span>) · <strong>preserve <span class="ar">ة</span> distinct from <span class="ar">ه</span></strong>.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 3: TRACK A ARCHITECTURE ==================== -->
+  <section class="slide" data-section="1" data-badge="TRACK A · WHISPER" data-badge-class="badge-track-a" data-time="0:50"
+    data-notes="Explain (~0:50): Track A adapts openai/whisper-small (244M) across 6 independent budgets (1h to Full). Because CV-18 train has only 23 speakers, we froze conv1, conv2, and embed_positions, added SpecAugment + dropout 0.1 + train-only waveform augmentation (speed/noise/gain). Every run restarts fresh from seed 42.">
+    <div class="slide-inner">
+      <div>
+        <div class="eyebrow">Section 2 · Track A — Paper 1 (Talafha et al., Interspeech 2023)</div>
+        <h2>Whisper-small Architecture &amp; 23-Speaker Anti-Overfitting Recipe</h2>
+      </div>
+
+      <!-- Architecture Diagram -->
+      <div class="card card-cyan">
+        <div class="flow-row">
+          <div class="flow-node">
+            <div class="flow-title">16 kHz Audio</div>
+            <div class="flow-sub">80-bin Log-Mel</div>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node frozen">
+            <div class="flow-title">🔒 Conv1/2 + PosEmbed</div>
+            <div class="flow-sub">Frozen front-end</div>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node cyan">
+            <div class="flow-title">12-Layer Encoder</div>
+            <div class="flow-sub">SpecAugment (0.05)</div>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node cyan">
+            <div class="flow-title">12-Layer Decoder</div>
+            <div class="flow-sub">Dropout 0.1 · BPE</div>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node">
+            <div class="flow-title">Arabic Text</div>
+            <div class="flow-sub">lang=ar · transcribe</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="margin-bottom:10px;">Controlled N-Shot Training Protocol</h3>
+          <ul class="clean-list">
+            <li><strong>6 Independent Runs:</strong> <span class="mono">1h, 2h, 4h, 8h, 16h, Full (32.4h)</span> — each restarted fresh from <span class="mono">openai/whisper-small</span> (244M) with seed 42.</li>
+            <li><strong>Shared Budget Controls:</strong> Effective batch <span class="mono">32 (16×2)</span>, <span class="mono">bf16</span>, fused AdamW, <span class="mono">LR = 1e-5</span>, 10% linear warmup + decay, weight decay <span class="mono">0.01</span>.</li>
+            <li><strong>Regularization Stack:</strong> Frozen conv front-end + SpecAugment (<span class="mono">0.05</span>) + <span class="mono">dropout=0.1</span> + train-only waveform augmentation (speed <span class="mono">0.9–1.1×</span>, noise <span class="mono">15–30 dB</span>, gain <span class="mono">±6 dB</span>).</li>
+            <li><strong>Scope Note:</strong> Used <span class="mono">whisper-small</span> (244M) rather than Paper 1's <span class="mono">large-v2</span> (1.55B) to fit all 7 runs cleanly on Colab Pro A100.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="flex-between" style="margin-bottom:8px;">
+            <h3>Track A Validation Summary (A100 40 GB)</h3>
+            <span class="chip">val_mini = 1,000 clips</span>
+          </div>
+          <table class="data-table">
+            <thead>
+              <tr><th>Run</th><th class="num">Clips</th><th class="num">Epochs</th><th class="num">Best Step</th><th class="num">val_mini WER</th><th class="num">Time</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>whisper_1h</td><td class="num">839</td><td class="num">12</td><td class="num">300</td><td class="num">28.79%</td><td class="num">8.8m</td></tr>
+              <tr><td>whisper_2h</td><td class="num">1,704</td><td class="num">10</td><td class="num">500</td><td class="num">26.18%</td><td class="num">9.1m</td></tr>
+              <tr><td>whisper_4h</td><td class="num">3,456</td><td class="num">8</td><td class="num">600</td><td class="num">23.85%</td><td class="num">11.4m</td></tr>
+              <tr><td>whisper_8h <span style="color:var(--amber);font-size:11px;">(ES)</span></td><td class="num">6,959</td><td class="num">5.5/6</td><td class="num">600</td><td class="num">21.92%</td><td class="num">14.6m</td></tr>
+              <tr><td>whisper_16h</td><td class="num">13,980</td><td class="num">5</td><td class="num">2,100</td><td class="num">18.01%</td><td class="num">22.6m</td></tr>
+              <tr class="hi-cyan"><td>whisper_full</td><td class="num">28,407</td><td class="num">5</td><td class="num">4,000</td><td class="num cyan-cell">14.84%</td><td class="num">42.7m</td></tr>
+            </tbody>
+          </table>
+          <div class="footnote" style="margin-top:8px;">(ES) Early stopping (patience 3, threshold 0.1 pp) triggered only on <span class="mono">whisper_8h</span>.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 4: TRACK A N-SHOT CURVE ==================== -->
+  <section class="slide" data-section="1" data-badge="TRACK A · WHISPER" data-badge-class="badge-track-a" data-time="1:10"
+    data-notes="Explain (~1:10): On Test 1 greedy, Whisper-small drops 21.29 pp from 40.86% to 19.57%, with a huge 9.00 pp drop in just the first hour! Now CLICK the 'Unseen Prompts Only' toggle live: even removing all 15.5% overlapping prompts, WER still drops 20.99 pp (42.39% to 21.40%), proving genuine acoustic learning.">
+    <div class="slide-inner">
+      <div class="flex-between">
+        <div>
+          <div class="eyebrow">Section 2 · Track A — N-Shot Scaling</div>
+          <h2>Steep First-Hour Gains That Hold on Unseen Prompts</h2>
+        </div>
+        <div class="toggle-group" id="nshotToggle">
+          <button class="toggle-btn active" onclick="setNshotMode('all')">All Prompts (n = 2,484)</button>
+          <button class="toggle-btn" onclick="setNshotMode('unseen')">Unseen Prompts Only (n = 2,099)</button>
+        </div>
+      </div>
+
+      <div class="grid-2-wide">
+        <div class="card">
+          <div class="flex-between" style="margin-bottom:6px;">
+            <span style="font-size:13px; font-weight:700; color:var(--text-2);" id="nshotChartTitle">Test 1 Greedy WER (%) vs. Training Hours — All Prompts</span>
+            <div style="display:flex; gap:12px; font-size:12px; color:var(--muted);">
+              <span><span style="color:var(--cyan);">●</span> Whisper-small (95% CI)</span>
+              <span><span style="color:var(--emerald);">◆</span> ArTST Full ref</span>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <svg id="nshotSvg" viewBox="0 0 760 365" style="width:100%; height:auto; display:block;"></svg>
+            <div class="chart-tooltip" id="nshotTooltip"></div>
+          </div>
+          <div class="footnote">Hover any point for exact WER &amp; 95% bootstrap CI. ArTST Full shown as unconnected reference marker (ArTST 0-shot at <span id="artst0Note" class="mono">119.82%</span> is off-scale).</div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <div class="card card-cyan">
+            <div class="kpi-val c-cyan" id="nshotKpiDrop">−21.29 pp</div>
+            <div class="kpi-label" id="nshotKpiDesc">Total Test 1 WER reduction from <strong>0h (40.86%)</strong> to <strong>Full (19.57%)</strong> · CER dropped <span class="mono">18.17% → 6.00%</span>.</div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-bottom:8px;">What the Curve Proves</h3>
+            <ul class="clean-list">
+              <li><strong>Rapid Few-Shot Adaptation:</strong> Just <strong>1 hour</strong> (839 clips) delivers <strong id="nshotHour1">−9.00 pp</strong> — over 42% of total gain!</li>
+              <li><strong>Seen vs. Unseen Honesty:</strong> At Full, seen prompts score <span class="mono">10.89%</span> vs. unseen <span class="mono">21.40%</span> (+10.51 pp gap), yet unseen WER still drops <strong>−20.99 pp</strong> from 0h.</li>
+              <li><strong>Single-Domain Trade-Off:</strong> On Test 2 (FLEURS), CV-18 fine-tuning slightly raised Whisper WER (<span class="mono">28.01% → 31.44%</span>) — classic domain specialization.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 5: TRACK B ARCHITECTURE ==================== -->
+  <section class="slide" data-section="2" data-badge="TRACK B · ArTST" data-badge-class="badge-track-b" data-time="1:00"
+    data-notes="Explain (~1:00): Track B fine-tunes MBZUAI/artst_asr (SpeechT5, 155M params). Unlike Whisper's log-Mel input, ArTST takes raw 16 kHz waveforms through a 7-layer CNN feature encoder, then a 12-layer Transformer encoder and 6-layer decoder outputting SentencePiece characters (99.84% roundtrip on CV-18). Be 100% transparent on D5 (HF seq2seq CE, not Fairseq CTC) and D6 (checkpoint starts MGB-2 fine-tuned, so MGB-2 is excluded from eval).">
+    <div class="slide-inner">
+      <div>
+        <div class="eyebrow emerald">Section 3 · Track B — Paper 2 (Toyin et al., ArabicNLP 2023)</div>
+        <h2>ArTST (<span class="mono">SpeechT5</span>) Architecture &amp; Engineering Disclosures</h2>
+      </div>
+
+      <!-- ArTST Flow -->
+      <div class="card card-emerald">
+        <div class="flow-row">
+          <div class="flow-node">
+            <div class="flow-title">Raw 16 kHz Wave</div>
+            <div class="flow-sub">Zero-mean unit-var</div>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node frozen">
+            <div class="flow-title">🔒 7-Layer CNN Enc.</div>
+            <div class="flow-sub">Frozen feature enc.</div>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node emerald">
+            <div class="flow-title">12-Layer Encoder</div>
+            <div class="flow-sub">SpeechT5 · 155M total</div>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node emerald">
+            <div class="flow-title">6-Layer Decoder</div>
+            <div class="flow-sub">Seq2Seq CE Loss</div>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node">
+            <div class="flow-title">SPM Char Vocab</div>
+            <div class="flow-sub">99.84% roundtrip</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="margin-bottom:10px;">Engineering Safeguards Built for ArTST</h3>
+          <ul class="clean-list emerald">
+            <li><strong>Compact &amp; Arabic-Native:</strong> <span class="mono">155M</span> parameters (36% smaller than Whisper-small's <span class="mono">244M</span>), pretrained on Arabic speech &amp; text.</li>
+            <li><strong>Tokenizer Audit (Gate G3):</strong> Verified <span class="mono">spm_char.model</span> on all 28,407 CV-18 train texts: <strong>0.012%</strong> <span class="mono">&lt;unk&gt;</span> rate, <strong>99.84%</strong> exact roundtrip.</li>
+            <li><strong>Padding &amp; Batching Safety:</strong> Enforced <span class="mono">padding=True, return_attention_mask=True</span> (<span class="mono">int64</span>), <span class="mono">group_by_length=True</span>, label pad <span class="mono">-100</span>, and <span class="mono">max_length=450</span> at test time.</li>
+            <li><strong>Same Regularizers as Track A:</strong> Frozen CNN front-end + <span class="mono">WorkerSeededAugmentor</span> + <span class="mono">bf16</span> + effective batch <span class="mono">32</span>.</li>
+          </ul>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <div class="card card-amber">
+            <h3 style="color:var(--amber); margin-bottom:8px;">Mandatory Transparency Disclosures</h3>
+            <ul class="clean-list amber">
+              <li><strong>Disclosure D5 (Objective):</strong> Hugging Face <span class="mono">SpeechT5ForSpeechToText</span> fine-tunes with <strong>seq2seq cross-entropy</strong> (no CTC head), unlike Toyin et al.'s Fairseq CTC recipe.</li>
+              <li><strong>Disclosure D6 (Initialization):</strong> <span class="mono">MBZUAI/artst_asr</span> is already ASR fine-tuned on <strong>MGB-2 broadcast MSA</strong> (~1,000h). Here, <em>"0-shot"</em> means <strong>zero Common Voice 18 training</strong> — and MGB-2 is excluded to guarantee zero leakage.</li>
+            </ul>
+          </div>
+
+          <div class="card card-sm">
+            <div class="flex-between">
+              <span style="font-size:13px; color:var(--text-2);"><strong>Artifact Safety Check:</strong> <span class="mono">spm_char.model</span> verified inside <span class="mono">final_best/</span></span>
+              <span class="chip" style="color:var(--emerald); border-color:rgba(52,211,153,0.45);">✓ PASSED</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 6: TRACK B LR SELECTION & LOOP FIX ==================== -->
+  <section class="slide" data-section="2" data-badge="TRACK B · ArTST" data-badge-class="badge-track-b" data-time="1:15"
+    data-notes="Explain (~1:15): Top: We trained two full LR candidates and selected on validation only — LR 5e-5 won cleanly (10.52% val_mini vs 12.04% for 2e-5) with virtually ZERO speaker overfitting (10.76% val_full on 62 unseen speakers vs 10.69% train_probe = +0.07% gap!). Bottom: Toggle Before vs After! Why did 0-shot get 119.82% WER? 94.07 pp was pure insertions (11,841 words) from autoregressive repetition loops. Fine-tuning eliminated loops completely (0.00% repeated 3-grams) and dropped Test 1 WER to 14.98% greedy / 14.40% beam-10.">
+    <div class="slide-inner">
+      <div>
+        <div class="eyebrow emerald">Section 3 · Track B — Training &amp; Diagnosis</div>
+        <h2>Validation LR Selection &amp; Eliminating Zero-Shot Loops</h2>
+      </div>
+
+      <!-- Top: LR Selection Cards -->
+      <div class="grid-2">
+        <div class="card card-emerald">
+          <div class="flex-between" style="margin-bottom:8px;">
+            <h3><span class="mono">artst_full</span> (LR = 5e-5)</h3>
+            <span class="badge badge-track-b">🏆 Selected Winner</span>
+          </div>
+          <div class="grid-3" style="gap:10px; margin-top:6px;">
+            <div>
+              <div class="kpi-val c-emerald" style="font-size:26px;">10.52%</div>
+              <div class="kpi-label">Best <span class="mono">val_mini</span> (step 5,100)</div>
+            </div>
+            <div>
+              <div class="kpi-val" style="font-size:26px;">10.76%</div>
+              <div class="kpi-label"><span class="mono">val_full</span> (62 unseen spk)</div>
+            </div>
+            <div>
+              <div class="kpi-val c-cyan" style="font-size:26px;">+0.07%</div>
+              <div class="kpi-label">Overfit gap vs. <span class="mono">train_probe</span> (10.69%)</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="flex-between" style="margin-bottom:8px;">
+            <h3><span class="mono">artst_full_lr2e5</span> (LR = 2e-5)</h3>
+            <span class="chip">Insurance Candidate</span>
+          </div>
+          <div class="grid-3" style="gap:10px; margin-top:6px;">
+            <div>
+              <div class="kpi-val" style="font-size:26px; color:var(--text-2);">12.04%</div>
+              <div class="kpi-label">Best <span class="mono">val_mini</span> (step 4,500)</div>
+            </div>
+            <div>
+              <div class="kpi-val" style="font-size:26px; color:var(--text-2);">12.10%</div>
+              <div class="kpi-label"><span class="mono">val_full</span> WER</div>
+            </div>
+            <div>
+              <div class="kpi-val c-amber" style="font-size:26px;">+1.52 pp</div>
+              <div class="kpi-label">Slower convergence vs. 5e-5</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom: Interactive Zero-Shot vs Fine-Tuned Diagnosis -->
+      <div class="card" id="artstDiagCard">
+        <div class="flex-between" style="margin-bottom:12px;">
+          <div>
+            <h3>Interactive Diagnosis: Why Did ArTST 0-Shot Hit 119.82% WER — and How Did Fine-Tuning Fix It?</h3>
+          </div>
+          <div class="toggle-group">
+            <button class="toggle-btn active-rose" id="diagBtnBefore" onclick="setDiagMode('before')">Before: ArTST 0-Shot</button>
+            <button class="toggle-btn" id="diagBtnAfter" onclick="setDiagMode('after')">After: ArTST Full (Winner)</button>
+          </div>
+        </div>
+
+        <div class="grid-2-right">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div class="card card-sm" id="diagStat1">
+              <div class="kpi-val c-rose" style="font-size:26px;" id="diagWer">119.82%</div>
+              <div class="kpi-label">Test 1 Greedy WER (<span id="diagCer" class="mono">108.11%</span> CER)</div>
+            </div>
+            <div class="card card-sm">
+              <div class="kpi-val c-rose" style="font-size:26px;" id="diagIns">11,841</div>
+              <div class="kpi-label">Insertions (<strong id="diagInsPp">94.07 pp</strong> of WER!)</div>
+            </div>
+            <div class="card card-sm">
+              <div class="kpi-val c-amber" style="font-size:24px;" id="diagLoop">3.38%</div>
+              <div class="kpi-label">Clips with repeated 3-gram loops</div>
+            </div>
+            <div class="card card-sm">
+              <div class="kpi-val" style="font-size:24px;" id="diagBeam">80.79%</div>
+              <div class="kpi-label" id="diagBeamLbl">Test 1 Beam-5 WER</div>
+            </div>
+          </div>
+
+          <div class="card card-sm" style="background:rgba(6,11,22,0.72); display:flex; flex-direction:column; justify-content:space-between; gap:8px;">
+            <div style="font-size:11.5px; text-transform:uppercase; letter-spacing:0.08em; color:var(--muted);">Real Test 1 Decoded Behavior</div>
+            <div>
+              <div style="font-size:11px; color:var(--muted);">Reference (normalized):</div>
+              <div class="ar" style="font-size:17px; color:var(--text); margin-top:2px;">الحديث الخامس النهي عن الابتداع في الدين</div>
+            </div>
+            <div>
+              <div style="font-size:11px;" id="diagHypLbl" class="c-rose">ArTST 0-Shot Output (448 chars — runaway repetition loop!):</div>
+              <div class="ar" id="diagHypText" style="font-size:15.5px; color:#fecdd3; margin-top:2px; line-height:1.5;">
+                ان يعني الابتدائي في الدنيا والمناصرة والمناصرة والمحامي والمحامي والمحامي والمحامي والمحامي والمحامي والمحامي...
+              </div>
+            </div>
+            <div class="footnote" id="diagSummary">
+              <strong>Diagnosis:</strong> Out-of-domain CV-18 clips triggered autoregressive EOS failure hitting <span class="mono">max_length=450</span> (23.59% of clips &gt;100% WER). Never treat 119.82% as ArTST's true capability — on FLEURS it scored <strong>17.76%</strong>!
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 7: HEAD-TO-HEAD ALL 4 BENCHMARKS ==================== -->
+  <section class="slide" data-section="3" data-badge="JOINT · COMPARISON" data-badge-class="badge-joint" data-time="1:15"
+    data-notes="Explain (~1:15): Here is the main headline! Under our controlled protocol, ArTST Full significantly beats Whisper-small Full on Tests 1, 2, and 3 (paired bootstrap p=0.000 on all three: -4.59 pp CV-18, -13.88 pp FLEURS, -12.10 pp MGB-3). Flip to Beam-5 to show ArTST stays ahead on T1-T3 while Whisper-small Full actually wins Test 4 Casablanca (86.23% vs 94.23%).">
+    <div class="slide-inner">
+      <div class="flex-between">
+        <div>
+          <div class="eyebrow violet">Section 4 · Head-to-Head Comparison</div>
+          <h2>ArTST Full Wins Tests 1–3 (<span class="mono">p &lt; 0.001</span>); Whisper Wins Test 4</h2>
+        </div>
+        <div class="toggle-group">
+          <button class="toggle-btn active" id="h2hGreedyBtn" onclick="setH2HMode('greedy')">Greedy Decoding (All 4 Tests)</button>
+          <button class="toggle-btn" id="h2hBeamBtn" onclick="setH2HMode('beam5')">Beam-5 Decoding (Tests 1–3)</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="flex-between" style="margin-bottom:6px;">
+          <span style="font-size:13px; font-weight:700; color:var(--text-2);" id="h2hSubtitle">Corpus WER (%) — Lower is Better · Bars capped visually at 130% for readability</span>
+          <div style="display:flex; gap:14px; font-size:12px; color:var(--text-2);">
+            <span><span style="color:#64748b;">■</span> Whisper 0h</span>
+            <span><span style="color:var(--cyan);">■</span> Whisper Full</span>
+            <span><span style="color:var(--rose);">■</span> ArTST 0-shot</span>
+            <span><span style="color:var(--emerald);">■</span> ArTST Full</span>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <svg id="h2hSvg" viewBox="0 0 1180 310" style="width:100%; height:auto; display:block;"></svg>
+        </div>
+      </div>
+
+      <!-- Paired Bootstrap Strip -->
+      <div class="grid-4">
+        <div class="card card-sm card-emerald">
+          <div style="font-size:11px; color:var(--muted); text-transform:uppercase;">Test 1 · CV-18 MSA</div>
+          <div class="mono" style="font-size:20px; font-weight:800; color:var(--emerald); margin:3px 0;">ArTST −4.59 pp</div>
+          <div class="footnote">95% CI <span class="mono">[3.80, 5.34]</span> · <span class="mono">p = 0.000</span><br/>Unseen: <strong>15.94%</strong> vs 21.40%</div>
+        </div>
+        <div class="card card-sm card-emerald">
+          <div style="font-size:11px; color:var(--muted); text-transform:uppercase;">Test 2 · FLEURS ar_eg</div>
+          <div class="mono" style="font-size:20px; font-weight:800; color:var(--emerald); margin:3px 0;">ArTST −13.88 pp</div>
+          <div class="footnote">95% CI <span class="mono">[12.57, 15.22]</span> · <span class="mono">p = 0.000</span><br/>MGB-2 pre-init advantage (D6)</div>
+        </div>
+        <div class="card card-sm card-emerald">
+          <div style="font-size:11px; color:var(--muted); text-transform:uppercase;">Test 3 · MGB-3 Egypt</div>
+          <div class="mono" style="font-size:20px; font-weight:800; color:var(--emerald); margin:3px 0;">ArTST −12.10 pp</div>
+          <div class="footnote">95% CI <span class="mono">[10.21, 14.57]</span> · <span class="mono">p = 0.000</span><br/>60.98% vs 73.08% (greedy)</div>
+        </div>
+        <div class="card card-sm card-cyan">
+          <div style="font-size:11px; color:var(--muted); text-transform:uppercase;">Test 4 · Casablanca (8 Ctry)</div>
+          <div class="mono" style="font-size:20px; font-weight:800; color:var(--cyan); margin:3px 0;">Whisper −8.00 pp</div>
+          <div class="footnote"><strong>86.23%</strong> vs 94.23% (greedy)<br/>Whisper wins all 8 countries!</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 8: DIALECT GAP, ERRORS & LATENCY ==================== -->
+  <section class="slide" data-section="3" data-badge="JOINT · DEEP DIVE" data-badge-class="badge-joint" data-time="1:00"
+    data-notes="Explain (~1:00): Use the 3 tabs cleanly. Tab 1 (Casablanca): Both models struggle on spontaneous dialects (>69% every country), with Levantine easiest (Jordan/Palestine) and Maghrebi hardest (Morocco/Algeria), and Whisper-small Full beating ArTST Full across all 8 countries. Tab 2 (Error Stack): Substitutions dominate both fine-tuned models; insertions are ~1%. Tab 3 (Latency): Both run ~19-23x faster than real-time on A100!">
+    <div class="slide-inner">
+      <div class="flex-between">
+        <div>
+          <div class="eyebrow violet">Section 4 · Deep-Dive Analysis</div>
+          <h2>Dialect Ceiling, Error Composition &amp; Real-Time Speed</h2>
+        </div>
+        <div class="toggle-group">
+          <button class="toggle-btn active" id="tabBtn0" onclick="setDeepTab(0)">1. Casablanca (8 Countries)</button>
+          <button class="toggle-btn" id="tabBtn1" onclick="setDeepTab(1)">2. Test 1 S/D/I Errors</button>
+          <button class="toggle-btn" id="tabBtn2" onclick="setDeepTab(2)">3. Batch-1 Latency &amp; RTF</button>
+        </div>
+      </div>
+
+      <!-- TAB 0: Casablanca 8 Countries -->
+      <div class="tab-panel active" id="deepTab0">
+        <div class="grid-2-wide">
+          <div class="card">
+            <div class="flex-between" style="margin-bottom:10px;">
+              <h3>Test 4 Casablanca Per-Country Greedy WER (%)</h3>
+              <div style="font-size:12px; display:flex; gap:12px;">
+                <span class="c-cyan">■ Whisper-small Full</span>
+                <span class="c-emerald">■ ArTST Full</span>
+              </div>
+            </div>
+            <div id="casablancaBars"></div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:14px;">
+            <div class="card card-cyan">
+              <div class="kpi-val c-cyan">8 / 8 Countries</div>
+              <div class="kpi-label"><strong>Whisper-small Full</strong> beats ArTST Full on every single Casablanca country (overall <strong>86.23%</strong> vs. <strong>94.23%</strong>).</div>
+            </div>
+            <div class="card">
+              <h3 style="margin-bottom:8px;">Dialectal Ceiling Insight</h3>
+              <ul class="clean-list">
+                <li><strong>Geographic Gradient:</strong> Levantine dialects (Jordan <span class="mono">69.2%</span>, Palestine <span class="mono">78.8%</span>) transfer best; Maghrebi dialects (Morocco <span class="mono">97.9%</span>, Algeria <span class="mono">90.9%/106.0%</span>) are hardest.</li>
+                <li><strong>MSA-Only Ceiling:</strong> Every fine-tuned model exceeds <strong>60% WER on MGB-3</strong> and <strong>69% on every Casablanca country</strong> — proving MSA fine-tuning alone cannot solve spontaneous dialects.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 1: S/D/I Error Stack -->
+      <div class="tab-panel" id="deepTab1">
+        <div class="grid-2-wide">
+          <div class="card">
+            <div class="flex-between" style="margin-bottom:14px;">
+              <h3>Test 1 Error Composition (12,588 Reference Words, Greedy)</h3>
+              <div style="font-size:12px; display:flex; gap:12px;">
+                <span style="color:#38bdf8;">■ Substitutions</span>
+                <span style="color:#fbbf24;">■ Deletions</span>
+                <span style="color:#fb7185;">■ Insertions</span>
+              </div>
+            </div>
+            <div id="sdiBars"></div>
+            <div class="footnote" style="margin-top:8px;">Source: <span class="mono">seen_unseen_t1.csv</span> (n = 2,484). ArTST 0-shot bar scaled relative to 120% axis so its 94.07 pp insertion spike is visible.</div>
+          </div>
+          <div class="card">
+            <h3 style="margin-bottom:10px;">Error Analysis Takeaways</h3>
+            <ul class="clean-list emerald">
+              <li><strong>Substitutions Dominate Fine-Tuned Models:</strong> Account for <strong>88.1%</strong> of Whisper Full's errors (<span class="mono">17.24% / 19.57%</span>) and <strong>86.9%</strong> of ArTST Full's errors (<span class="mono">13.02% / 14.98%</span>).</li>
+              <li><strong>Zero Empty Predictions:</strong> Both models produced <strong>0 empty outputs</strong> across all 8,846 evaluation clips.</li>
+              <li><strong>Hallucination Eliminated:</strong> Fine-tuning dropped Test 1 <span class="mono">WER &gt; 100%</span> clips from <span class="mono">23.59% → 0.28%</span> (ArTST) and <span class="mono">2.58% → 0.32%</span> (Whisper).</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: Latency & RTF -->
+      <div class="tab-panel" id="deepTab2">
+        <div class="grid-2-wide">
+          <div class="card">
+            <div class="flex-between" style="margin-bottom:8px;">
+              <h3>Batch-1 GPU-Synchronized Latency (A100 40 GB, bf16)</h3>
+              <span class="chip">100 Test 1 clips · mean audio 4.13s</span>
+            </div>
+            <table class="data-table">
+              <thead>
+                <tr><th>Model</th><th>Decoding</th><th class="num">Mean (s)</th><th class="num">p95 (s)</th><th class="num">RTF</th><th class="num">Speedup</th></tr>
+              </thead>
+              <tbody>
+                <tr class="hi-cyan"><td>Whisper-small Full</td><td>Greedy</td><td class="num cyan-cell">0.182</td><td class="num">0.314</td><td class="num cyan-cell">0.044</td><td class="num cyan-cell">22.7× RT</td></tr>
+                <tr><td>Whisper-small Full</td><td>Beam-5</td><td class="num">0.246</td><td class="num">0.400</td><td class="num">0.060</td><td class="num">16.8× RT</td></tr>
+                <tr class="hi-row"><td>ArTST Full</td><td>Greedy</td><td class="num win-cell">0.220</td><td class="num">0.381</td><td class="num win-cell">0.053</td><td class="num win-cell">18.8× RT</td></tr>
+                <tr><td>ArTST Full</td><td>Beam-5</td><td class="num">0.277</td><td class="num">0.472</td><td class="num">0.067</td><td class="num">14.9× RT</td></tr>
+                <tr><td>Whisper-small 0h</td><td>Greedy</td><td class="num">0.197</td><td class="num">0.332</td><td class="num">0.048</td><td class="num">21.0× RT</td></tr>
+                <tr><td>ArTST 0-shot</td><td>Greedy</td><td class="num rose-cell">0.509</td><td class="num rose-cell">3.385</td><td class="num rose-cell">0.123</td><td class="num">8.1× RT</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:14px;">
+            <div class="card card-emerald">
+              <div class="kpi-val c-emerald">~19–23× Real-Time</div>
+              <div class="kpi-label">Both fine-tuned models transcribe a 4.1s Arabic clip in <strong>~0.18–0.22 seconds</strong> — well below real-time latency budgets.</div>
+            </div>
+            <div class="card">
+              <h3 style="margin-bottom:8px;">Speed Trade-Offs</h3>
+              <ul class="clean-list">
+                <li><strong>Whisper Full is 17% faster</strong> than ArTST Full (<span class="mono">0.182s</span> vs. <span class="mono">0.220s</span>) on greedy decoding.</li>
+                <li><strong>Beam-5 cost:</strong> +35.1% latency on Whisper, +26.1% on ArTST (only −0.52 pp WER gain on ArTST Full).</li>
+                <li><strong>Loop tax:</strong> ArTST 0-shot p95 spiked to <strong>3.385 s</strong> from runaway loops; fine-tuning cut p95 by <strong>8.9×</strong>!</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 9: GRADIO DEMO VIDEO ==================== -->
+  <section class="slide" data-section="4" data-badge="DEMO · VIDEO" data-badge-class="badge-demo" data-time="1:00"
+    data-notes="Play your recorded Gradio demo video right here (~1:00)! Put demo.mp4 in the same docs/ folder to auto-load it, OR click 'Load Recorded Video' / drag-and-drop your mp4 file right onto the player before presenting. Highlight live side-by-side comparison, Arabic normalization, and per-model RTF.">
+    <div class="slide-inner">
+      <div class="flex-between">
+        <div>
+          <div class="eyebrow amber">Section 5 · Interactive Gradio Demo</div>
+          <h2>Side-by-Side Arabic ASR System (<span class="mono">app/gradio_demo.py</span>)</h2>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <input type="file" id="videoPicker" accept="video/*" style="display:none;" onchange="loadPickedVideo(event)" />
+          <button class="btn btn-primary" onclick="document.getElementById('videoPicker').click()">📂 Load Demo Video (.mp4 / .webm)</button>
+        </div>
+      </div>
+
+      <div class="grid-2-wide" style="align-items:center;">
+        <div class="video-shell" id="videoShell">
+          <video id="demoVideo" controls playsinline preload="metadata">
+            <source src="demo.mp4" type="video/mp4" />
+          </video>
+          <div class="video-placeholder" id="videoPlaceholder">
+            <div style="font-size:44px; line-height:1;">🎬</div>
+            <h3>Recorded Gradio Demo Player</h3>
+            <p class="subtitle" style="font-size:13.5px;">
+              Place <span class="mono c-amber">demo.mp4</span> inside <span class="mono">docs/</span> for instant auto-load — or <strong>drag &amp; drop</strong> any <span class="mono">.mp4 / .webm</span> file right here (or click <em>Load Demo Video</em> above).
+            </p>
+            <button class="btn" onclick="document.getElementById('videoPicker').click()">Choose Video File</button>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          <div class="card card-amber">
+            <h3 style="margin-bottom:8px;">Implemented UI Capabilities</h3>
+            <ul class="clean-list amber">
+              <li><strong>Dual Input:</strong> Live microphone recording + audio file upload (auto-resampled to 16 kHz mono).</li>
+              <li><strong>Side-by-Side Output:</strong> Runs <strong>Whisper-small</strong> (selectable <span class="mono">0h → Full</span>) and <strong>ArTST Full</strong> on the exact same utterance.</li>
+              <li><strong>Decoding Controls:</strong> Greedy vs. Beam Search (<span class="mono">2–10</span>) + Whisper repetition guard toggle.</li>
+              <li><strong>Transparent Metrics:</strong> Shows both <strong>raw</strong> and <strong>normalized</strong> Arabic transcripts plus live <strong>Latency (s)</strong> and <strong>RTF</strong>.</li>
+            </ul>
+          </div>
+          <div class="card card-sm">
+            <div style="font-size:12px; color:var(--muted);">Launch command (<span class="mono">notebooks/04_launch_gradio_demo.ipynb</span>):</div>
+            <div class="mono" style="font-size:11.5px; color:var(--cyan); margin-top:4px; word-break:break-all;">
+              python -m app.gradio_demo --whisper-ckpt ... --artst-ckpt ... --share
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 10: CONCLUSION & Q&A ==================== -->
+  <section class="slide" data-section="4" data-badge="JOINT · VERDICT" data-badge-class="badge-joint" data-time="0:30"
+    data-notes="Close strong (~30s): Give the 3 crisp engineering verdicts (when to choose ArTST vs Whisper, and why MSA fine-tuning hits a dialect ceiling). State limitations honestly in 1 sentence. Invite questions — remember you can press 'A' to jump to Fairness, Full Decoding Table, or Reproducibility slides if asked!">
+    <div class="slide-inner">
+      <div>
+        <div class="eyebrow emerald">Section 5 · Engineering Verdict &amp; Conclusion</div>
+        <h2>Which Model Should You Deploy?</h2>
+      </div>
+
+      <div class="grid-3">
+        <div class="card card-emerald">
+          <div class="badge badge-track-b" style="margin-bottom:10px;">Choose ArTST Full (155M)</div>
+          <h3 style="margin-bottom:8px;">Best Accuracy on MSA &amp; Egyptian</h3>
+          <ul class="clean-list emerald">
+            <li><strong>14.98%</strong> Test 1 WER (<span class="mono">14.40%</span> beam-10; <strong>−4.59 pp</strong> vs. Whisper Full).</li>
+            <li>Dominates FLEURS (<strong>17.56%</strong>) &amp; MGB-3 (<strong>60.98%</strong>) with 36% fewer parameters.</li>
+            <li>Fast <strong>0.220 s</strong> batch-1 latency (<strong>18.8× RT</strong>) once fine-tuned.</li>
+          </ul>
+        </div>
+
+        <div class="card card-cyan">
+          <div class="badge badge-track-a" style="margin-bottom:10px;">Choose Whisper-small (244M)</div>
+          <h3 style="margin-bottom:8px;">Best Zero-Shot &amp; Pan-Arab Breadth</h3>
+          <ul class="clean-list">
+            <li>Reliable out-of-the-box zero-shot (<span class="mono">40.86%</span> vs. ArTST's looping <span class="mono">119.82%</span>).</li>
+            <li>Wins <strong>all 8 Casablanca countries</strong> (<span class="mono">86.23%</span> vs. <span class="mono">94.23%</span>).</li>
+            <li>Fastest inference (<strong>0.182 s</strong>, <strong>22.7× RT</strong>) &amp; steep <strong>−9.00 pp</strong> 1-hour adaptation.</li>
+          </ul>
+        </div>
+
+        <div class="card card-amber">
+          <div class="badge badge-demo" style="margin-bottom:10px;">Future Work &amp; Limitations</div>
+          <h3 style="margin-bottom:8px;">Closing the Dialect Gap</h3>
+          <ul class="clean-list amber">
+            <li><strong>Dialect Ceiling:</strong> MSA-only training leaves spontaneous dialects &gt;60–69% WER → mix dialectal data + KenLM fusion.</li>
+            <li><strong>Honest Scope:</strong> Single seed (42), 23 train speakers, 15.5% prompt overlap, no CTC head (D5), MGB-2 pre-init (D6).</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card card-sm" style="margin-top:4px;">
+        <div class="flex-between">
+          <div>
+            <strong style="font-size:15px;">Thank You! Questions?</strong>
+            <span style="font-size:13px; color:var(--muted); margin-left:10px;">Press <span class="kbd">A</span> for Q&amp;A Backup Slides (Fairness · Decoding Ablation · Reproducibility)</span>
+          </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <a class="btn" href="https://github.com/Eng-Abanoub-Soliman/Arabic_ASR_N-Shot-vs-ArTST" target="_blank" rel="noopener">GitHub Repo ↗</a>
+            <a class="btn" href="https://drive.google.com/drive/folders/14P2nQYOCPEHj9o39mOj2wJ2-1YTlWlDN" target="_blank" rel="noopener">Google Drive Artifacts ↗</a>
+            <button class="btn btn-primary" onclick="goToSlide(10)">Open Q&amp;A Appendix →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== APPENDIX A1: FAIRNESS ==================== -->
+  <section class="slide" data-section="5" data-badge="APPENDIX A1 · FAIRNESS" data-badge-class="badge-appendix" data-time="Q&A"
+    data-notes="Q&A Backup (Fairness): Speaker-clustered 95% CIs on Test 1. Point WER is slightly lower for female_feminine than male_masculine in both models, but 95% CIs overlap! No causal bias claim is valid because 70.46% of training clips and 41.63% of Test 1 clips are labeled 'unknown', and fifties/sixties/nineties have n < 30.">
+    <div class="slide-inner">
+      <div class="flex-between">
+        <div>
+          <div class="eyebrow rose">Q&amp;A Appendix A1 · Demographic Fairness (Test 1 Greedy)</div>
+          <h2>Speaker-Clustered Gender &amp; Age Breakdown</h2>
+        </div>
+        <button class="btn" onclick="goToSlide(9)">← Back to Conclusion</button>
+      </div>
+
+      <div class="grid-2-wide">
+        <div class="card">
+          <table class="data-table">
+            <thead>
+              <tr><th>Dim</th><th>Manifest Group</th><th class="num">Clips (Spk)</th><th class="num">Whisper Full [95% CI]</th><th class="num">ArTST Full [95% CI]</th><th class="num">n &lt; 30</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Gender</td><td class="mono">female_feminine</td><td class="num">389 (63)</td><td class="num">15.24 [12.66, 18.28]</td><td class="num win-cell">12.03 [9.74, 14.76]</td><td class="num">No</td></tr>
+              <tr><td>Gender</td><td class="mono">male_masculine</td><td class="num">1,061 (218)</td><td class="num">19.85 [17.31, 22.58]</td><td class="num win-cell">14.80 [12.64, 17.05]</td><td class="num">No</td></tr>
+              <tr><td>Gender</td><td class="mono">unknown</td><td class="num">1,034 (399)</td><td class="num">21.11 [19.10, 23.17]</td><td class="num win-cell">16.42 [14.59, 18.42]</td><td class="num">No</td></tr>
+              <tr><td>Age</td><td class="mono">teens</td><td class="num">111 (21)</td><td class="num">28.54 [18.98, 41.45]</td><td class="num win-cell">22.55 [14.13, 32.89]</td><td class="num">No</td></tr>
+              <tr><td>Age</td><td class="mono">twenties</td><td class="num">871 (177)</td><td class="num">18.67 [16.18, 21.60]</td><td class="num win-cell">14.20 [12.19, 16.38]</td><td class="num">No</td></tr>
+              <tr><td>Age</td><td class="mono">thirties</td><td class="num">372 (64)</td><td class="num">16.64 [13.64, 20.20]</td><td class="num win-cell">12.13 [9.52, 15.13]</td><td class="num">No</td></tr>
+              <tr><td>Age</td><td class="mono">fourties</td><td class="num">76 (19)</td><td class="num">15.94 [11.08, 26.26]</td><td class="num win-cell">12.34 [8.79, 18.93]</td><td class="num">No</td></tr>
+              <tr><td>Age</td><td class="mono">fifties / sixties / nineties</td><td class="num">6 / 14 / 1</td><td class="num">17.5 / 33.3 / 16.7</td><td class="num">12.5 / 24.0 / 0.0</td><td class="num rose-cell">Yes</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card card-amber">
+          <h3 style="color:var(--amber); margin-bottom:10px;">Statistical Caution</h3>
+          <ul class="clean-list amber">
+            <li><strong>Overlapping Gender CIs:</strong> Female vs. male 95% speaker-clustered CIs overlap in both fine-tuned models.</li>
+            <li><strong>Missing Labels:</strong> <strong>70.46%</strong> of training clips (20,014/28,407) and <strong>41.63%</strong> of Test 1 clips have <span class="mono">unknown</span> gender.</li>
+            <li><strong>Tiny Age Buckets:</strong> <span class="mono">fifties</span> (2 spk), <span class="mono">sixties</span> (1 spk), and <span class="mono">nineties</span> (1 spk) are far below <span class="mono">n = 30</span> — flagged as statistically unreliable.</li>
+            <li><strong>Consistent Model Ranking:</strong> ArTST Full has lower point WER than Whisper Full across every demographic subgroup.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== APPENDIX A2: DECODING ABLATION ==================== -->
+  <section class="slide" data-section="5" data-badge="APPENDIX A2 · DECODING" data-badge-class="badge-appendix" data-time="Q&A"
+    data-notes="Q&A Backup (Decoding): Beam-5 was mixed on Whisper Test 1 (+0.85 pp worse on Full because insertions jumped 129->348) but always helped Whisper on FLEURS (-1.3 to -2.2 pp). On ArTST Full, beam-5 helped modestly (-0.52 pp) and beam-10 added only 0.06 pp (14.40%). Also remember: artst_full_lr2e5 logged 11.1 min ONLY because it resumed from step 3,600 (last 1,728 steps)!">
+    <div class="slide-inner">
+      <div class="flex-between">
+        <div>
+          <div class="eyebrow rose">Q&amp;A Appendix A2 · Greedy vs. Beam-5 vs. Beam-10</div>
+          <h2>Complete Decoding Ablation Across All 9 Checkpoints</h2>
+        </div>
+        <button class="btn" onclick="goToSlide(9)">← Back to Conclusion</button>
+      </div>
+
+      <div class="card">
+        <table class="data-table">
+          <thead>
+            <tr><th>Model</th><th class="num">T1 Greedy</th><th class="num">T1 Beam-5</th><th class="num">Δ (B5 − G)</th><th class="num">T1 Beam-10</th><th class="num">T2 Greedy</th><th class="num">T2 Beam-5</th><th class="num">T3 Greedy</th><th class="num">T3 Beam-5</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Whisper-small 0h</td><td class="num">40.86%</td><td class="num">46.08%</td><td class="num rose-cell">+5.22</td><td class="num">–</td><td class="num">28.01%</td><td class="num">25.77%</td><td class="num">75.87%</td><td class="num">76.93%</td></tr>
+            <tr><td>Whisper-small 1h</td><td class="num">31.86%</td><td class="num">30.00%</td><td class="num win-cell">−1.86</td><td class="num">–</td><td class="num">34.01%</td><td class="num">32.53%</td><td class="num">67.47%</td><td class="num">67.74%</td></tr>
+            <tr><td>Whisper-small 2h</td><td class="num">29.85%</td><td class="num">28.24%</td><td class="num win-cell">−1.61</td><td class="num">–</td><td class="num">33.77%</td><td class="num">32.11%</td><td class="num">70.95%</td><td class="num">71.43%</td></tr>
+            <tr><td>Whisper-small 4h</td><td class="num">27.33%</td><td class="num">28.56%</td><td class="num rose-cell">+1.23</td><td class="num">–</td><td class="num">34.33%</td><td class="num">33.06%</td><td class="num">72.52%</td><td class="num">73.11%</td></tr>
+            <tr><td>Whisper-small 8h</td><td class="num">25.99%</td><td class="num">24.75%</td><td class="num win-cell">−1.24</td><td class="num">–</td><td class="num">33.65%</td><td class="num">32.28%</td><td class="num">68.93%</td><td class="num">68.20%</td></tr>
+            <tr><td>Whisper-small 16h</td><td class="num">22.32%</td><td class="num">22.95%</td><td class="num rose-cell">+0.63</td><td class="num">–</td><td class="num">32.95%</td><td class="num">31.17%</td><td class="num">71.20%</td><td class="num">72.71%</td></tr>
+            <tr class="hi-cyan"><td>Whisper-small Full</td><td class="num">19.57%</td><td class="num">20.42%</td><td class="num rose-cell">+0.85</td><td class="num">–</td><td class="num">31.44%</td><td class="num">30.02%</td><td class="num">73.08%</td><td class="num">73.79%</td></tr>
+            <tr><td>ArTST 0-shot</td><td class="num rose-cell">119.82%</td><td class="num">80.79%</td><td class="num win-cell">−39.03</td><td class="num">–</td><td class="num">17.76%</td><td class="num win-cell">14.13%</td><td class="num">80.70%</td><td class="num win-cell">60.47%</td></tr>
+            <tr class="hi-row"><td>ArTST Full (5e-5)</td><td class="num win-cell">14.98%</td><td class="num win-cell">14.46%</td><td class="num win-cell">−0.52</td><td class="num win-cell">14.40%</td><td class="num win-cell">17.56%</td><td class="num">17.09%</td><td class="num win-cell">60.98%</td><td class="num">60.49%</td></tr>
+          </tbody>
+        </table>
+        <div class="footnote" style="margin-top:10px;">
+          Key insight: On Whisper Full Test 1, <span class="mono">beam_5</span> increased insertions (<span class="mono">129 → 348</span>), slightly hurting WER (+0.85 pp). On ArTST Full, <span class="mono">beam_10</span> adds only 0.06 pp over <span class="mono">beam_5</span>. Note on training wall-clock: <span class="mono">artst_full_lr2e5</span> logged 11.1 min because it auto-resumed from <span class="mono">checkpoint-3600</span> (only the final 1,728 steps).
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== APPENDIX A3: REPRODUCIBILITY ==================== -->
+  <section class="slide" data-section="5" data-badge="APPENDIX A3 · REPRO" data-badge-class="badge-appendix" data-time="Q&A"
+    data-notes="Q&A Backup (Engineering & Reproducibility): All 74 unit tests pass, all 15 report tables are auto-generated directly from CSV/JSON files, all 9 self-contained checkpoints and all 55+ JSONL prediction dumps are persisted on Google Drive.">
+    <div class="slide-inner">
+      <div class="flex-between">
+        <div>
+          <div class="eyebrow rose">Q&amp;A Appendix A3 · Software Engineering &amp; Reproducibility</div>
+          <h2>Verified Codebase, Tests &amp; Persistent Artifacts</h2>
+        </div>
+        <button class="btn" onclick="goToSlide(9)">← Back to Conclusion</button>
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <h3 style="margin-bottom:8px;">Software Stack</h3>
+          <ul class="clean-list">
+            <li>PyTorch <span class="mono">2.14.1+cu130</span></li>
+            <li>Transformers <span class="mono">4.57.6</span> · Datasets <span class="mono">3.6.0</span></li>
+            <li>Global seed <span class="mono">42</span> · <span class="mono">bf16</span> on Colab Pro A100</li>
+            <li>Unified <span class="mono">Transcriber</span> protocol across both tracks</li>
+          </ul>
+        </div>
+        <div class="card card-emerald">
+          <h3 style="margin-bottom:8px;">Automated Verification</h3>
+          <ul class="clean-list emerald">
+            <li><strong>74 / 74</strong> pytest unit &amp; safety tests passing (normalizer, collators, padding invariance, Gradio mock).</li>
+            <li><strong>15 / 15</strong> report tables auto-generated &amp; cross-checked against <span class="mono">all_metrics.csv</span>.</li>
+            <li><strong>13 / 13</strong> PDF links verified live HTTP 200; deterministic SHA-256 build.</li>
+          </ul>
+        </div>
+        <div class="card card-cyan">
+          <h3 style="margin-bottom:8px;">Saved Drive Artifacts</h3>
+          <ul class="clean-list">
+            <li><strong>8</strong> self-contained <span class="mono">final_best/</span> checkpoints (6 Whisper + 2 ArTST).</li>
+            <li><strong>55+</strong> per-utterance <span class="mono">.jsonl</span> prediction files across Tests 1–4.</li>
+            <li>14-page verified PDF in <span class="mono">deliverables/</span> + full GitHub repo.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- SPEAKER NOTES DRAWER -->
+<aside class="notes-drawer" id="notesDrawer">
+  <div class="notes-head">
+    <strong style="font-size:13px; color:var(--cyan);">Speaker Cue · Target <span id="noteTime" class="mono">0:30</span></strong>
+    <button class="icon-btn" style="width:24px; height:24px; font-size:12px;" onclick="toggleNotes()">✕</button>
+  </div>
+  <div class="notes-body" id="notesBody"></div>
+</aside>
+
+<!-- BOTTOM DOCK -->
+<footer class="bottom-dock">
+  <div class="dock-group section-nav" id="sectionNav">
+    <button class="nav-pill active" onclick="goToSlide(0)">1. Intro &amp; Data</button>
+    <button class="nav-pill" onclick="goToSlide(2)">2. Track A</button>
+    <button class="nav-pill" onclick="goToSlide(4)">3. Track B</button>
+    <button class="nav-pill" onclick="goToSlide(6)">4. Comparison</button>
+    <button class="nav-pill" onclick="goToSlide(8)">5. Demo &amp; Verdict</button>
+    <button class="nav-pill appendix-pill" onclick="goToSlide(10)">Q&amp;A Appendix</button>
+  </div>
+
+  <div class="dock-group">
+    <button class="icon-btn" onclick="prevSlide()" title="Previous (←)">‹</button>
+    <span class="slide-counter" id="slideCounter">01 / 10</span>
+    <button class="icon-btn" onclick="nextSlide()" title="Next (→ / Space)">›</button>
+    <button class="icon-btn" onclick="toggleNotes()" title="Speaker Notes (N)">📝</button>
+    <button class="icon-btn" onclick="toggleFullscreen()" title="Fullscreen (F)">⛶</button>
+  </div>
+</footer>
+
+<script>
+// ===================== SLIDE ENGINE =====================
+const slides = Array.from(document.querySelectorAll('.slide'));
+const MAIN_COUNT = 10;
+let cur = 0;
+
+function updateSlideUI() {
+  slides.forEach((s, i) => s.classList.toggle('active', i === cur));
+  const active = slides[cur];
+  const isAppendix = cur >= MAIN_COUNT;
+
+  // Progress bar (main slides 1..10)
+  const pct = isAppendix ? 100 : ((cur + 1) / MAIN_COUNT) * 100;
+  document.getElementById('progressFill').style.width = pct + '%';
+
+  // Badge
+  const badge = document.getElementById('slideBadge');
+  badge.textContent = active.dataset.badge || '';
+  badge.className = 'badge ' + (active.dataset.badgeClass || 'badge-joint');
+
+  // Counter
+  const counter = document.getElementById('slideCounter');
+  if (isAppendix) {
+    counter.textContent = `A${cur - MAIN_COUNT + 1} / ${slides.length - MAIN_COUNT}`;
+  } else {
+    counter.textContent = `${String(cur + 1).padStart(2, '0')} / ${MAIN_COUNT}`;
+  }
+
+  // Section pills
+  const secIdx = Number(active.dataset.section || 0);
+  document.querySelectorAll('#sectionNav .nav-pill').forEach((btn, i) => {
+    btn.classList.toggle('active', i === secIdx);
+  });
+
+  // Notes
+  document.getElementById('noteTime').textContent = active.dataset.time || '';
+  document.getElementById('notesBody').textContent = active.dataset.notes || '';
+}
+
+function goToSlide(idx) {
+  cur = Math.max(0, Math.min(slides.length - 1, idx));
+  updateSlideUI();
+}
+function nextSlide() {
+  if (cur < slides.length - 1) goToSlide(cur + 1);
+}
+function prevSlide() {
+  if (cur > 0) goToSlide(cur - 1);
+}
+
+// Keyboard shortcuts
+document.addEventListener('keydown', (e) => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+  if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); nextSlide(); }
+  else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prevSlide(); }
+  else if (e.key === 'Home') goToSlide(0);
+  else if (e.key === 'End') goToSlide(MAIN_COUNT - 1);
+  else if (e.key.toLowerCase() === 'n') toggleNotes();
+  else if (e.key.toLowerCase() === 'f') toggleFullscreen();
+  else if (e.key.toLowerCase() === 't') toggleTimer();
+  else if (e.key.toLowerCase() === 'r') resetTimer();
+  else if (e.key.toLowerCase() === 'a') goToSlide(cur >= MAIN_COUNT ? 9 : 10);
+});
+
+// Touch swipe
+let touchX = null;
+document.addEventListener('touchstart', e => { touchX = e.touches[0].clientX; });
+document.addEventListener('touchend', e => {
+  if (touchX === null) return;
+  const dx = e.changedTouches[0].clientX - touchX;
+  if (Math.abs(dx) > 50) dx < 0 ? nextSlide() : prevSlide();
+  touchX = null;
+});
+
+function toggleNotes() { document.getElementById('notesDrawer').classList.toggle('open'); }
+function toggleFullscreen() {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+  else document.exitFullscreen?.();
+}
+
+// ===================== 10:00 PACING TIMER =====================
+let timerSec = 600;
+let timerId = null;
+const timerBtn = document.getElementById('timerBtn');
+const timerText = document.getElementById('timerText');
+
+function renderTimer() {
+  const neg = timerSec < 0;
+  const abs = Math.abs(timerSec);
+  const m = String(Math.floor(abs / 60)).padStart(2, '0');
+  const s = String(abs % 60).padStart(2, '0');
+  timerText.textContent = (neg ? '-' : '') + `${m}:${s}`;
+  timerBtn.classList.remove('running', 'warn', 'over');
+  if (timerSec <= 0) timerBtn.classList.add('over');
+  else if (timerSec <= 90) timerBtn.classList.add('warn');
+  else if (timerId) timerBtn.classList.add('running');
+}
+function toggleTimer() {
+  if (timerId) { clearInterval(timerId); timerId = null; }
+  else { timerId = setInterval(() => { timerSec--; renderTimer(); }, 1000); }
+  renderTimer();
+}
+function resetTimer() {
+  if (timerId) { clearInterval(timerId); timerId = null; }
+  timerSec = 600;
+  renderTimer();
+}
+timerBtn.addEventListener('click', toggleTimer);
+timerBtn.addEventListener('dblclick', (e) => { e.stopPropagation(); resetTimer(); });
+
+// ===================== SLIDE 2: ARABIC NORMALIZER =====================
+const NORM_PRESETS = [
+  "إِنَّ أَلْإِسْكَنْدَرِيَّةَ جَمِيلَةٌ في عام ٢٠٢٦! (100%)",
+  "مَرْحَباً بكم — السَّاعَة ٠٩:٣٠ صباحاً @AlexUniv بنسبة ٩٥٪!",
+  "المَدْرَسَةُ الكَبِيرَةُ تَسْتَقْبِلُ طُلَّابَهَا فِي الصَّبَاحِ"
+];
+function normalizeArabic(text) {
+  let s = text.normalize('NFKC');
+  // Strip diacritics & tatweel
+  s = s.replace(/[\u064B-\u065F\u0670\u0640]/g, '');
+  // Unify Alef & Alef Maksura (keep Teh Marbuta distinct from Heh!)
+  s = s.replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي');
+  // Eastern Arabic & Persian digits -> ASCII
+  const eastern = '٠١٢٣٤٥٦٧٨٩', persian = '۰۱۲۳۴۵۶۷۸۹';
+  s = s.replace(/[٠-٩]/g, d => String(eastern.indexOf(d)));
+  s = s.replace(/[۰-۹]/g, d => String(persian.indexOf(d)));
+  s = s.replace(/٪/g, '%');
+  // Strip Latin & punctuation except % and @
+  s = s.replace(/[A-Za-z]/g, ' ');
+  s = s.replace(/[^\u0600-\u06FF0-9%@\s]/g, ' ');
+  return s.replace(/\s+/g, ' ').trim();
+}
+function runNormalizer() {
+  const val = document.getElementById('normInput').value;
+  document.getElementById('normOutput').textContent = normalizeArabic(val) || '—';
+}
+function setNormPreset(i) {
+  document.getElementById('normInput').value = NORM_PRESETS[i];
+  runNormalizer();
+}
+
+// ===================== SLIDE 4: INTERACTIVE N-SHOT SVG CURVE =====================
+const NSHOT_DATA = {
+  all: {
+    title: 'Test 1 Greedy WER (%) vs. Training Hours — All Prompts (n = 2,484)',
+    drop: '−21.29 pp',
+    desc: 'Total Test 1 WER reduction from <strong>0h (40.86%)</strong> to <strong>Full (19.57%)</strong> · CER dropped <span class="mono">18.17% → 6.00%</span>.',
+    hour1: '−9.00 pp',
+    artstFull: { wer: 14.98, lo: 13.76, hi: 16.30 },
+    artst0: '119.82%',
+    pts: [
+      { lbl: '0h',   x: 0,    wer: 40.86, lo: 37.49, hi: 45.26 },
+      { lbl: '1h',   x: 1,    wer: 31.86, lo: 30.28, hi: 33.56 },
+      { lbl: '2h',   x: 2,    wer: 29.85, lo: 28.29, hi: 31.43 },
+      { lbl: '4h',   x: 4,    wer: 27.33, lo: 25.73, hi: 28.94 },
+      { lbl: '8h',   x: 8,    wer: 25.99, lo: 24.41, hi: 27.62 },
+      { lbl: '16h',  x: 16,   wer: 22.32, lo: 20.91, hi: 23.87 },
+      { lbl: 'Full', x: 32.4, wer: 19.57, lo: 18.18, hi: 21.07 },
+    ]
+  },
+  unseen: {
+    title: 'Test 1 Greedy WER (%) vs. Training Hours — Unseen Prompts Only (n = 2,099)',
+    drop: '−20.99 pp',
+    desc: 'Even with <strong>all 385 overlapping prompts removed</strong>, Whisper drops <strong>42.39% → 21.40%</strong> (ArTST Full: <strong>15.94%</strong>).',
+    hour1: '−9.57 pp',
+    artstFull: { wer: 15.94, lo: 14.61, hi: 17.29 },
+    artst0: '122.44%',
+    pts: [
+      { lbl: '0h',   x: 0,    wer: 42.39, lo: 38.63, hi: 47.35 },
+      { lbl: '1h',   x: 1,    wer: 32.82, lo: 31.09, hi: 34.62 },
+      { lbl: '2h',   x: 2,    wer: 31.17, lo: 29.49, hi: 32.89 },
+      { lbl: '4h',   x: 4,    wer: 29.01, lo: 27.33, hi: 30.81 },
+      { lbl: '8h',   x: 8,    wer: 27.61, lo: 25.93, hi: 29.33 },
+      { lbl: '16h',  x: 16,   wer: 24.05, lo: 22.50, hi: 25.68 },
+      { lbl: 'Full', x: 32.4, wer: 21.40, lo: 19.92, hi: 23.06 },
+    ]
+  }
+};
+
+function renderNshotChart(mode) {
+  const d = NSHOT_DATA[mode];
+  document.getElementById('nshotChartTitle').textContent = d.title;
+  document.getElementById('nshotKpiDrop').textContent = d.drop;
+  document.getElementById('nshotKpiDesc').innerHTML = d.desc;
+  document.getElementById('nshotHour1').textContent = d.hour1;
+  document.getElementById('artst0Note').textContent = d.artst0;
+
+  const svg = document.getElementById('nshotSvg');
+  const W = 760, H = 365, padL = 56, padR = 36, padT = 26, padB = 46;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const yMin = 10, yMax = 50;
+  const yScale = v => padT + ((yMax - v) / (yMax - yMin)) * plotH;
+  const xStep = plotW / (d.pts.length - 1);
+  const xPos = i => padL + i * xStep;
+
+  let html = '';
+  // Gridlines
+  for (let yv = 10; yv <= 50; yv += 10) {
+    const yy = yScale(yv);
+    html += `<line x1="${padL}" y1="${yy}" x2="${W - padR}" y2="${yy}" stroke="rgba(148,163,184,0.14)" stroke-dasharray="${yv===10?'':'4 4'}" />`;
+    html += `<text x="${padL - 10}" y="${yy + 4}" text-anchor="end" fill="#94a3b8" font-size="12" font-family="Consolas,monospace">${yv}%</text>`;
+  }
+
+  // CI shaded area
+  const topPts = d.pts.map((p, i) => `${xPos(i)},${yScale(p.hi)}`).join(' ');
+  const botPts = d.pts.slice().reverse().map((p, ri) => `${xPos(d.pts.length - 1 - ri)},${yScale(p.lo)}`).join(' ');
+  html += `<polygon points="${topPts} ${botPts}" fill="rgba(56,189,248,0.14)" />`;
+
+  // Whisper line
+  const linePts = d.pts.map((p, i) => `${xPos(i)},${yScale(p.wer)}`).join(' ');
+  html += `<polyline points="${linePts}" fill="none" stroke="#38bdf8" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" />`;
+
+  // ArTST Full reference dashed guide + diamond
+  const afX = xPos(d.pts.length - 1);
+  const afY = yScale(d.artstFull.wer);
+  html += `<line x1="${padL}" y1="${afY}" x2="${afX}" y2="${afY}" stroke="rgba(52,211,153,0.45)" stroke-width="1.5" stroke-dasharray="6 5" />`;
+  html += `<line x1="${afX}" y1="${yScale(d.artstFull.hi)}" x2="${afX}" y2="${yScale(d.artstFull.lo)}" stroke="#34d399" stroke-width="2.5" />`;
+  html += `<polygon points="${afX},${afY-9} ${afX+9},${afY} ${afX},${afY+9} ${afX-9},${afY}" fill="#34d399" stroke="#06101f" stroke-width="2" class="chart-pt" data-tip="ArTST Full (${mode}): ${d.artstFull.wer.toFixed(2)}% [95% CI ${d.artstFull.lo.toFixed(2)}–${d.artstFull.hi.toFixed(2)}%]" style="cursor:pointer" />`;
+  html += `<text x="${afX - 14}" y="${afY + 4}" text-anchor="end" fill="#34d399" font-size="13" font-weight="800" font-family="Consolas,monospace">ArTST Full ${d.artstFull.wer.toFixed(2)}%</text>`;
+
+  // Whisper data points + labels
+  d.pts.forEach((p, i) => {
+    const cx = xPos(i), cy = yScale(p.wer);
+    html += `<circle cx="${cx}" cy="${cy}" r="6.5" fill="#38bdf8" stroke="#06101f" stroke-width="2.5" class="chart-pt" data-tip="Whisper-small ${p.lbl}: ${p.wer.toFixed(2)}% [95% CI ${p.lo.toFixed(2)}–${p.hi.toFixed(2)}%]" style="cursor:pointer" />`;
+    const ly = i === 0 ? cy - 12 : (cy - 12);
+    html += `<text x="${cx}" y="${ly}" text-anchor="middle" fill="#e0f2fe" font-size="12.5" font-weight="700" font-family="Consolas,monospace">${p.wer.toFixed(1)}%</text>`;
+    html += `<text x="${cx}" y="${H - 14}" text-anchor="middle" fill="#cbd5e1" font-size="12.5" font-weight="700">${p.lbl}${p.lbl==='Full'?' (32.4h)':''}</text>`;
+  });
+
+  svg.innerHTML = html;
+  const tip = document.getElementById('nshotTooltip');
+  svg.querySelectorAll('.chart-pt').forEach(el => {
+    el.addEventListener('mouseenter', (ev) => {
+      tip.textContent = el.dataset.tip;
+      tip.style.opacity = '1';
+      const rect = svg.getBoundingClientRect();
+      const er = el.getBoundingClientRect();
+      tip.style.left = Math.min(rect.width - 260, Math.max(8, er.left - rect.left - 80)) + 'px';
+      tip.style.top = Math.max(4, er.top - rect.top - 42) + 'px';
+    });
+    el.addEventListener('mouseleave', () => { tip.style.opacity = '0'; });
+  });
+}
+
+function setNshotMode(mode) {
+  const btns = document.querySelectorAll('#nshotToggle .toggle-btn');
+  btns[0].classList.toggle('active', mode === 'all');
+  btns[1].classList.toggle('active', mode === 'unseen');
+  renderNshotChart(mode);
+}
+
+// ===================== SLIDE 6: ArTST DIAGNOSIS TOGGLE =====================
+function setDiagMode(mode) {
+  const bBefore = document.getElementById('diagBtnBefore');
+  const bAfter = document.getElementById('diagBtnAfter');
+  if (mode === 'before') {
+    bBefore.className = 'toggle-btn active-rose';
+    bAfter.className = 'toggle-btn';
+    document.getElementById('diagWer').textContent = '119.82%';
+    document.getElementById('diagWer').className = 'kpi-val c-rose';
+    document.getElementById('diagCer').textContent = '108.11%';
+    document.getElementById('diagIns').textContent = '11,841';
+    document.getElementById('diagIns').className = 'kpi-val c-rose';
+    document.getElementById('diagInsPp').textContent = '94.07 pp';
+    document.getElementById('diagLoop').textContent = '3.38%';
+    document.getElementById('diagLoop').className = 'kpi-val c-amber';
+    document.getElementById('diagBeam').textContent = '80.79%';
+    document.getElementById('diagBeam').className = 'kpi-val';
+    document.getElementById('diagBeamLbl').textContent = 'Test 1 Beam-5 WER';
+    document.getElementById('diagHypLbl').textContent = 'ArTST 0-Shot Output (448 chars — runaway repetition loop!):';
+    document.getElementById('diagHypLbl').className = 'c-rose';
+    document.getElementById('diagHypText').textContent = 'ان يعني الابتدائي في الدنيا والمناصرة والمناصرة والمحامي والمحامي والمحامي والمحامي والمحامي والمحامي والمحامي...';
+    document.getElementById('diagHypText').style.color = '#fecdd3';
+    document.getElementById('diagSummary').innerHTML = '<strong>Diagnosis:</strong> Out-of-domain CV-18 clips triggered autoregressive EOS failure hitting <span class="mono">max_length=450</span> (23.59% of clips &gt;100% WER). Never treat 119.82% as ArTST\'s true capability — on FLEURS it scored <strong>17.76%</strong>!';
+  } else {
+    bBefore.className = 'toggle-btn';
+    bAfter.className = 'toggle-btn active-emerald';
+    document.getElementById('diagWer').textContent = '14.98%';
+    document.getElementById('diagWer').className = 'kpi-val c-emerald';
+    document.getElementById('diagCer').textContent = '5.23%';
+    document.getElementById('diagIns').textContent = '130';
+    document.getElementById('diagIns').className = 'kpi-val c-emerald';
+    document.getElementById('diagInsPp').textContent = '1.03 pp';
+    document.getElementById('diagLoop').textContent = '0.00%';
+    document.getElementById('diagLoop').className = 'kpi-val c-emerald';
+    document.getElementById('diagBeam').textContent = '14.40%';
+    document.getElementById('diagBeam').className = 'kpi-val c-emerald';
+    document.getElementById('diagBeamLbl').textContent = 'Test 1 Beam-10 WER (14.46% B5)';
+    document.getElementById('diagHypLbl').textContent = 'ArTST Full Output (Clean EOS, 0.00% repeated 3-grams on Tests 1–2):';
+    document.getElementById('diagHypLbl').className = 'c-emerald';
+    document.getElementById('diagHypText').textContent = 'الحديث الخامس النهي عن الابتداع في الدين';
+    document.getElementById('diagHypText').style.color = '#a7f3d0';
+    document.getElementById('diagSummary').innerHTML = '<strong>Result:</strong> Fine-tuning completely cured EOS calibration — insertions plunged <strong>91×</strong> (<span class="mono">11,841 → 130</span>), <span class="mono">WER&gt;100%</span> clips dropped <span class="mono">23.59% → 0.28%</span>, and beam search is barely needed (<span class="mono">14.98% → 14.46% → 14.40%</span>).';
+  }
+}
+
+// ===================== SLIDE 7: HEAD-TO-HEAD BAR CHART =====================
+const H2H_DATA = {
+  greedy: [
+    { name: 'Test 1: CV-18 (MSA)', vals: [40.86, 19.57, 119.82, 14.98], win: 3 },
+    { name: 'Test 2: FLEURS (ar_eg)', vals: [28.01, 31.44, 17.76, 17.56], win: 3 },
+    { name: 'Test 3: MGB-3 (Egypt)', vals: [75.87, 73.08, 80.70, 60.98], win: 3 },
+    { name: 'Test 4: Casablanca (8 Ctry)', vals: [106.82, 86.23, 293.28, 94.23], win: 1 },
+  ],
+  beam5: [
+    { name: 'Test 1: CV-18 (MSA)', vals: [46.08, 20.42, 80.79, 14.46], win: 3 },
+    { name: 'Test 2: FLEURS (ar_eg)', vals: [25.77, 30.02, 14.13, 17.09], win: 2 },
+    { name: 'Test 3: MGB-3 (Egypt)', vals: [76.93, 73.79, 60.47, 60.49], win: 2 },
+  ]
+};
+const H2H_COLORS = ['#64748b', '#38bdf8', '#fb7185', '#34d399'];
+
+function renderH2H(mode) {
+  const groups = H2H_DATA[mode];
+  const svg = document.getElementById('h2hSvg');
+  const W = 1180, H = 310, padL = 54, padR = 24, padT = 28, padB = 46;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const maxCap = 130;
+  const yScale = v => padT + ((maxCap - Math.min(v, maxCap)) / maxCap) * plotH;
+
+  let html = '';
+  for (let yv = 0; yv <= 120; yv += 30) {
+    const yy = yScale(yv);
+    html += `<line x1="${padL}" y1="${yy}" x2="${W - padR}" y2="${yy}" stroke="rgba(148,163,184,0.14)" stroke-dasharray="${yv===0?'':'4 4'}" />`;
+    html += `<text x="${padL - 10}" y="${yy + 4}" text-anchor="end" fill="#94a3b8" font-size="12" font-family="Consolas,monospace">${yv}%</text>`;
+  }
+
+  const grpW = plotW / groups.length;
+  const barW = Math.min(48, (grpW - 56) / 4);
+  const gap = 8;
+
+  groups.forEach((g, gi) => {
+    const totalW = 4 * barW + 3 * gap;
+    const startX = padL + gi * grpW + (grpW - totalW) / 2;
+
+    g.vals.forEach((v, bi) => {
+      const bx = startX + bi * (barW + gap);
+      const by = yScale(v);
+      const bh = yScale(0) - by;
+      const isCapped = v > maxCap;
+      const isWin = bi === g.win;
+      html += `<rect x="${bx}" y="${by}" width="${barW}" height="${bh}" rx="6" fill="${H2H_COLORS[bi]}" opacity="${bi===0||bi===2?0.78:0.95}" stroke="${isWin?'#ffffff':'none'}" stroke-width="${isWin?2:0}" />`;
+      if (isCapped) {
+        html += `<text x="${bx + barW/2}" y="${by - 8}" text-anchor="middle" fill="#fda4af" font-size="12" font-weight="800" font-family="Consolas,monospace">${v.toFixed(0)}% ↑</text>`;
+      } else {
+        html += `<text x="${bx + barW/2}" y="${by - 7}" text-anchor="middle" fill="${isWin?'#ffffff':'#cbd5e1'}" font-size="12" font-weight="${isWin?800:700}" font-family="Consolas,monospace">${v.toFixed(1)}%</text>`;
+      }
+    });
+
+    html += `<text x="${padL + gi * grpW + grpW/2}" y="${H - 14}" text-anchor="middle" fill="#f1f5f9" font-size="13.5" font-weight="700">${g.name}</text>`;
+  });
+
+  svg.innerHTML = html;
+}
+
+function setH2HMode(mode) {
+  document.getElementById('h2hGreedyBtn').classList.toggle('active', mode === 'greedy');
+  document.getElementById('h2hBeamBtn').classList.toggle('active', mode === 'beam5');
+  document.getElementById('h2hSubtitle').textContent = mode === 'greedy'
+    ? 'Corpus WER (%) — Greedy Decoding (All 4 Tests) · Bars capped visually at 130%'
+    : 'Corpus WER (%) — Beam-5 Decoding (Tests 1–3; Test 4 Casablanca was evaluated in greedy only)';
+  renderH2H(mode);
+}
+
+// ===================== SLIDE 8: TABS + CASABLANCA + SDI =====================
+const CASABLANCA = [
+  { c: 'Jordan',     w: 69.24, a: 75.39 },
+  { c: 'Palestine',  w: 78.75, a: 81.41 },
+  { c: 'Egypt',      w: 79.17, a: 100.11 },
+  { c: 'UAE',        w: 80.07, a: 84.28 },
+  { c: 'Algeria',    w: 90.88, a: 106.02 },
+  { c: 'Yemen',      w: 92.09, a: 100.30 },
+  { c: 'Mauritania', w: 97.79, a: 99.89 },
+  { c: 'Morocco',    w: 97.91, a: 102.91 },
+];
+function renderCasablanca() {
+  const maxV = 115;
+  document.getElementById('casablancaBars').innerHTML = CASABLANCA.map(r => `
+    <div class="hbar-row">
+      <div class="hbar-label">${r.c}</div>
+      <div class="hbar-tracks">
+        <div class="hbar-track"><div class="hbar-fill" style="width:${(r.w/maxV*100).toFixed(1)}%; background:var(--cyan);"></div></div>
+        <div class="hbar-track"><div class="hbar-fill" style="width:${(r.a/maxV*100).toFixed(1)}%; background:var(--emerald);"></div></div>
+      </div>
+      <div class="hbar-vals"><span class="c-cyan">${r.w.toFixed(1)}%</span> / <span class="c-emerald">${r.a.toFixed(1)}%</span></div>
+    </div>
+  `).join('');
+}
+
+const SDI_DATA = [
+  { name: 'ArTST Full (Winner)', s: 13.02, d: 0.93, i: 1.03, tot: 14.98 },
+  { name: 'Whisper-small Full',  s: 17.24, d: 1.31, i: 1.02, tot: 19.57 },
+  { name: 'Whisper-small 0h',    s: 32.88, d: 3.27, i: 4.71, tot: 40.86 },
+  { name: 'ArTST 0-shot (Loop)', s: 23.76, d: 1.99, i: 94.07, tot: 119.82 },
+];
+function renderSDI() {
+  const axis = 122;
+  document.getElementById('sdiBars').innerHTML = SDI_DATA.map(r => `
+    <div class="sdi-row">
+      <div class="flex-between" style="margin-bottom:4px; font-size:12.5px;">
+        <strong>${r.name}</strong>
+        <span class="mono" style="color:var(--text-2);">Sub ${r.s.toFixed(2)}% + Del ${r.d.toFixed(2)}% + Ins ${r.i.toFixed(2)}% = <strong style="color:var(--text);">${r.tot.toFixed(2)}%</strong></span>
+      </div>
+      <div class="sdi-track">
+        <div class="sdi-seg" style="width:${(r.s/axis*100).toFixed(2)}%; background:#38bdf8;">${r.s >= 12 ? r.s.toFixed(1)+'%' : ''}</div>
+        <div class="sdi-seg" style="width:${(r.d/axis*100).toFixed(2)}%; background:#fbbf24;"></div>
+        <div class="sdi-seg" style="width:${(r.i/axis*100).toFixed(2)}%; background:#fb7185;">${r.i >= 12 ? r.i.toFixed(1)+'%' : ''}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function setDeepTab(idx) {
+  for (let i = 0; i < 3; i++) {
+    document.getElementById('tabBtn' + i).classList.toggle('active', i === idx);
+    document.getElementById('deepTab' + i).classList.toggle('active', i === idx);
+  }
+}
+
+// ===================== SLIDE 9: VIDEO LOADER + DRAG & DROP =====================
+const demoVideo = document.getElementById('demoVideo');
+const videoShell = document.getElementById('videoShell');
+
+demoVideo.addEventListener('loadedmetadata', () => { videoShell.classList.add('has-video'); });
+
+function attachVideoFile(file) {
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  demoVideo.src = url;
+  demoVideo.load();
+  videoShell.classList.add('has-video');
+}
+function loadPickedVideo(ev) { attachVideoFile(ev.target.files[0]); }
+
+videoShell.addEventListener('dragover', (e) => { e.preventDefault(); videoShell.classList.add('drag-over'); });
+videoShell.addEventListener('dragleave', () => { videoShell.classList.remove('drag-over'); });
+videoShell.addEventListener('drop', (e) => {
+  e.preventDefault();
+  videoShell.classList.remove('drag-over');
+  if (e.dataTransfer.files && e.dataTransfer.files[0]) attachVideoFile(e.dataTransfer.files[0]);
+});
+
+// ===================== INIT =====================
+runNormalizer();
+renderNshotChart('all');
+renderH2H('greedy');
+renderCasablanca();
+renderSDI();
+updateSlideUI();
+renderTimer();
+</script>
+</body>
+</html>
