@@ -1,0 +1,71 @@
+# Phase 2 Documentation Verification Log (Gates D0-D7)
+Generated: 2026-12-19T05:02:30Z
+Interpreter: C:\Users\bibos\AppData\Local\Python\pythoncore-3.14-64\python.exe (Python 3.14.2)
+
+## Gate D0 — Environment
+- Python 3.14.2 (>= 3.10)
+- Packages verified: reportlab 5.1.3, pypdfium2, pypdf 7.4.1, requests 2.33.1, Pillow 13.0.0, matplotlib 3.10.8, pandas 2.3.3, pytest 9.2.0
+- requirements-docs.txt created; docs/_pdf_preview/ added to .gitignore
+- CLI flags verified directly in source: train_whisper.py & train_artst.py use --runs (comma-separated, required), --smoke, --no-resume, --max-steps, --hardware, --cleanup
+
+## Gate D1 — Figures (F1-F6)
+- Regenerated all 9 PNGs under results/figures/ via src/evaluation/plot_results.py:make_all_figures()
+- git diff --stat results/comparison: EMPTY (zero CSV/JSON changes)
+- Dimensions (all >= 1,200 px wide; effective DPI >= 243 at 153.6 mm PDF display width):
+  - decoding_ablation_test1.png: 1593 x 846
+  - dialect_gap.png: 2449 x 1043
+  - error_composition_test1.png: 1531 x 833 (Whisper 0h = 32.88% S + 3.27% D + 4.71% I = 40.86%)
+  - fairness_t1.png: 2180 x 1009
+  - latency_comparison.png: 2113 x 975
+  - model_comparison_bars.png: 1593 x 804
+  - nshot_curve_test1.png: 1593 x 875 (unconnected ArTST markers, 2-line footnote)
+  - nshot_curve_test1_unseen.png: 1593 x 875
+  - training_curves.png: 1577 x 843 (numerically sorted Whisper 1h..Full)
+- Unit test tests/test_plot_fixes.py: 2/2 passed (F1 S+D+I == WER within 0.01 + all 9 PNG widths >= 1,200 px)
+
+## Gate D2 — Generated Tables
+- python scripts/make_doc_tables.py --check -> EXIT 0
+  - OK: README.md
+  - OK: docs/TECHNICAL_REPORT.md (15 generated blocks)
+- python scripts/make_doc_tables.py --facts -> matches docs/DOCS_PLAN.md Section 0 fact sheet
+- I1 enforced: "–" printed wherever n_ref_words == 0 in Appendix A
+- I2 enforced: val_full_wer and train_probe_wer omitted from training table
+
+## Gates D3 & D4 — README.md & docs/TECHNICAL_REPORT.md
+- python scripts/verify_docs.py -> EXIT 0
+  - verify_docs.py: ALL CHECKS PASSED (README.md & docs/TECHNICAL_REPORT.md).
+- README.md: 128 lines (<= 180), all 5 brief URLs present, exact CLI flags, all mandatory disclosures
+- docs/TECHNICAL_REPORT.md: Abstract <= 170 words, 12 numbered sections + IEEE References + Appendices A-C, 9 figures used once each, 15 generated tables, Team Members block with IDs, zero CLI code blocks, zero Arabic glyphs, zero banned words, zero raw HTML
+
+## Gate D5 — Deterministic PDF Build
+- PDF: docs/Phase2_Technical_Report.pdf (14 pages, 1,521,989 bytes; within [10, 14])
+- Determinism SHA-256 (two independent builds): 16aececeff253c7d1ca8cd216287f11767a655aadca5803e0489cf7c3ad17d88
+- Metadata: Title='Arabic ASR on Common Voice 18: N-Shot Whisper-small vs ArTST' | Author='Abanoub Soliman Naeim, Yousef Ibrahim Saad, Begad Mohamed Hamdy, Adham Zakaria Mohamed'
+- Embedded fonts (7/7 embedded, 0 non-embedded):
+  ['AAAAAA+DejaVuSans', 'AAAAAA+DejaVuSans-Bold', 'AAAAAA+DejaVuSans-Oblique', 'AAAAAA+DejaVuSansMono', 'AAAAAA+DejaVuSerif', 'AAAAAA+DejaVuSerif-Bold', 'AAAAAA+DejaVuSerif-Italic']
+
+## Gate D6 — PDF Links, Reachability, & Page Render Inspection
+- Extracted 29 /URI annotations (13 unique URLs — includes clickable pure-vector GitHub & Google Drive icons + blue #1D4ED8 underlined text links), all verified blue fill (rg) + drawn underline stroke (RG)
+- Live HTTP reachability (2026-12-19T05:01Z-05:02Z, all 13/13 HTTP 200, zero accounts.google.com redirects):
+  [200] https://aclanthology.org/2023.arabicnlp-1.5 -> https://aclanthology.org/2023.arabicnlp-1.5/ (2026-12-19T05:01:46Z)
+  [200] https://doi.org/10.21437/Interspeech.2023-1044 -> https://www.isca-archive.org/interspeech_2023/talafha23_interspeech.html (2026-12-19T05:01:48Z)
+  [200] https://drive.google.com/drive/folders/14P2nQYOCPEHj9o39mOj2wJ2-1YTlWlDN -> https://drive.google.com/drive/folders/14P2nQYOCPEHj9o39mOj2wJ2-1YTlWlDN (2026-12-19T05:01:50Z)
+  [200] https://drive.google.com/drive/folders/19UzPOMqwNBaN_DNHEVwIqnGGlkf_hxMe -> https://drive.google.com/drive/folders/19UzPOMqwNBaN_DNHEVwIqnGGlkf_hxMe (2026-12-19T05:01:51Z)
+  [200] https://drive.google.com/drive/folders/1NHv9SS98zd40RFqsNnm3MF1Lyaf3QLg4 -> https://drive.google.com/drive/folders/1NHv9SS98zd40RFqsNnm3MF1Lyaf3QLg4 (2026-12-19T05:01:53Z)
+  [200] https://drive.google.com/drive/folders/1QPXkZg_5seftJ6oPjMGSMu1D4Ab7R3zW -> https://drive.google.com/drive/folders/1QPXkZg_5seftJ6oPjMGSMu1D4Ab7R3zW (2026-12-19T05:01:54Z)
+  [200] https://github.com/Eng-Abanoub-Soliman/Arabic_ASR_N-Shot-vs-ArTST -> https://github.com/Eng-Abanoub-Soliman/Arabic_ASR_N-Shot-vs-ArTST (2026-12-19T05:01:56Z)
+  [200] https://huggingface.co/MBZUAI/artst_asr -> https://huggingface.co/MBZUAI/artst_asr (2026-12-19T05:01:58Z)
+  [200] https://huggingface.co/datasets/MohamedRashad/MGB-3-Arabic -> https://huggingface.co/datasets/MohamedRashad/MGB-3-Arabic (2026-12-19T05:02:00Z)
+  [200] https://huggingface.co/datasets/MohamedRashad/common-voice-18-arabic -> https://huggingface.co/datasets/MohamedRashad/common-voice-18-arabic (2026-12-19T05:02:03Z)
+  [200] https://huggingface.co/datasets/UBC-NLP/Casablanca -> https://huggingface.co/datasets/UBC-NLP/Casablanca (2026-12-19T05:02:04Z)
+  [200] https://huggingface.co/datasets/google/fleurs -> https://huggingface.co/datasets/google/fleurs (2026-12-19T05:02:05Z)
+  [200] https://huggingface.co/openai/whisper-small -> https://huggingface.co/openai/whisper-small (2026-12-19T05:02:06Z)
+- Rendered all 14 pages to scratch PNGs (outside repo) at 130 dpi and visually inspected every page (pages 1-14):
+  Page fills (%): [97.5, 95.7, 93.4, 61.5, 96.8, 96.2, 95.4, 70.2, 92.1, 86.1, 98.8, 83.6, 89.8, 57.2]
+  Verified: Team Members card with explicit IDs, crisp clickable GitHub & Google Drive vector icons, zero CLI code blocks, zero split tables across all 15 tables (including 64-row Appendix A on Page 13), zero wrapped model names, soft-mint (#ECFDF5) bold best-value highlights, zero stranded headings, zero orphan pages.
+
+## Gate D7 — Cross-Document Consistency, Tests, & Lint
+- PDF text consistency vs results/comparison/all_metrics.csv: PASSED
+- pytest -q -m "not slow": 74 passed, 2 deselected
+- ruff check src/evaluation/plot_results.py scripts tests/test_plot_fixes.py: All checks passed!
+- Locked files untouched: src/common/, results/manifests/, configs/, results/comparison/*.csv, benchmark JSONs

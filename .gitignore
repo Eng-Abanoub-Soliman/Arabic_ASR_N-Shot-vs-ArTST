@@ -34,6 +34,7 @@ wandb/
 
 # Large per-sample prediction dumps (keep small summaries in results/)
 predictions/
+docs/_pdf_preview/
 
 # OS / IDE
 .DS_Store
