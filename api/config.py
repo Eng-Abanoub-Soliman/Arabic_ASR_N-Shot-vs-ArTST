@@ -1,10 +1,3 @@
-"""Environment-driven configuration for the FastAPI Arabic ASR backend.
-
-Centralizes all runtime knobs (Drive/HF checkpoint paths, device/dtype, CORS,
-upload bounds, and mock mode) so neither transport routes nor domain services
-read ``os.environ`` directly.
-"""
-
 from __future__ import annotations
 
 import os
@@ -18,7 +11,6 @@ from app.gradio_demo import (
 
 
 def _parse_bool_env(name: str, default: bool = False) -> bool:
-    """Parse common truthy/falsy env var strings safely."""
     raw = os.getenv(name)
     if raw is None:
         return default
@@ -26,7 +18,6 @@ def _parse_bool_env(name: str, default: bool = False) -> bool:
 
 
 def _parse_int_env(name: str, default: int) -> int:
-    """Parse integer env vars with a strict fallback to avoid boot-time crashes."""
     raw = os.getenv(name)
     if raw is None or not raw.strip():
         return default
@@ -38,8 +29,6 @@ def _parse_int_env(name: str, default: int) -> int:
 
 @dataclass(frozen=True)
 class ApiSettings:
-    """Immutable settings snapshot used to wire ``ASRService`` and FastAPI."""
-
     whisper_ckpt: str | None = None
     artst_ckpt: str | None = None
     drive_root: str = DEFAULT_DRIVE_ROOT
@@ -54,7 +43,6 @@ class ApiSettings:
 
     @classmethod
     def from_env(cls) -> "ApiSettings":
-        """Build settings from process environment variables with safe defaults."""
         return cls(
             whisper_ckpt=os.getenv("WHISPER_CKPT") or None,
             artst_ckpt=os.getenv("ARTST_CKPT") or None,
@@ -71,12 +59,6 @@ class ApiSettings:
 
 
 def build_api_demo_config(settings: ApiSettings) -> DemoConfig:
-    """Delegate checkpoint discovery and fallback logic to ``app.gradio_demo``.
-
-    Reusing ``build_default_demo_config`` guarantees the REST API discovers the
-    exact same Drive checkpoints (`whisper_1h..full`, `artst_full`) and base
-    Hugging Face fallback IDs as the Gradio demo.
-    """
     return build_default_demo_config(
         whisper_ckpt=settings.whisper_ckpt,
         artst_ckpt=settings.artst_ckpt,

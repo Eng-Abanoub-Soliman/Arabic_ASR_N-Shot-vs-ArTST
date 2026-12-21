@@ -10,20 +10,17 @@
   --font-arabic: var(--font-arabic), var(--font-inter), "Segoe UI", sans-serif;
 }
 
-/* Brand-consistent native form controls (radio, checkbox, range slider) */
 input[type="radio"],
 input[type="checkbox"],
 input[type="range"] {
   accent-color: var(--brand-color);
 }
 
-/* RTL Arabic output typography */
 .arabic-output {
   font-family: var(--font-arabic), var(--font-inter), sans-serif;
   line-height: 1.75;
 }
 
-/* Accessible scrollable table wrapper with sticky headers */
 .table-wrapper {
   overflow: auto;
   max-inline-size: 100%;
@@ -42,7 +39,6 @@ input[type="range"] {
   z-index: 1;
 }
 
-/* Native <details> accordion with subtle chevron rotation & smooth animation */
 details.benchmark-details > summary {
   list-style: none;
   display: flex;

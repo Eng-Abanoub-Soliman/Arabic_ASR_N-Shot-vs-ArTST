@@ -1,10 +1,3 @@
-"""Domain service orchestrating side-by-side Arabic ASR inference over HTTP.
-
-Isolates concurrency control, threadpool offloading, and NaN-safe JSON mapping
-from FastAPI transport code while delegating all ML/audio work to the existing
-``app.gradio_demo`` and ``src/`` modules.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -35,11 +28,6 @@ _ALT_PREFIX_RE = re.compile(r"^\d+\.\s*")
 
 
 def _clean_float(value: Any) -> float | None:
-    """Convert numeric values to finite floats, mapping NaN/Inf/NA to ``None``.
-
-    ``run_both_detailed`` writes ``np.nan`` into ``latency_df`` when a single
-    model throws an exception; Python's strict JSON encoder rejects ``NaN``.
-    """
     if value is None or pd.isna(value):
         return None
     try:
@@ -50,12 +38,10 @@ def _clean_float(value: Any) -> float | None:
 
 
 def _clean_scalar(value: Any) -> Any:
-    """Sanitize pandas cell values (NaN/Inf/numpy scalars) for JSON responses."""
     if value is None or pd.isna(value):
         return None
     if isinstance(value, float) and not math.isfinite(value):
         return None
-    # Convert numpy scalar types (int64, float64, bool_) to native Python values.
     if hasattr(value, "item"):
         try:
             item = value.item()
@@ -68,7 +54,6 @@ def _clean_scalar(value: Any) -> Any:
 
 
 def _parse_alternatives(formatted: str) -> list[str]:
-    """Parse numbered alternatives returned by ``run_both_detailed`` back into a list."""
     if not formatted or not formatted.strip():
         return []
     lines = [line.strip() for line in formatted.splitlines() if line.strip()]
@@ -76,19 +61,13 @@ def _parse_alternatives(formatted: str) -> list[str]:
 
 
 class ASRService:
-    """Concurrency-safe adapter over ``ModelCache`` and ``run_both_detailed``."""
-
     def __init__(self, settings: ApiSettings) -> None:
         self.settings = settings
         self.cfg = build_api_demo_config(settings)
         self.cache = ModelCache(self.cfg, mock=settings.mock_mode)
-        # Serialize GPU inference requests so concurrent callers queue cleanly
-        # instead of racing VRAM/CUDA kernels, while keeping FastAPI's event
-        # loop free to answer GET /health checks during generation.
         self._infer_semaphore = asyncio.Semaphore(1)
 
     def get_health(self) -> HealthResponse:
-        """Return readiness status without acquiring the inference lock."""
         return HealthResponse(
             status="ok",
             mock=self.settings.mock_mode,
@@ -98,7 +77,6 @@ class ASRService:
         )
 
     def get_config(self) -> ConfigResponse:
-        """Expose available model variants and UI defaults discovered at startup."""
         return ConfigResponse(
             whisper_variants=list(self.cfg.whisper_variants.keys()),
             artst_variants=list(self.cfg.artst_variants.keys()),
@@ -110,7 +88,6 @@ class ASRService:
         )
 
     def get_benchmarks(self) -> BenchmarksResponse:
-        """Load the aggregated Phase 2 benchmark summary table with JSON-safe values."""
         df = load_benchmark_summary_table(self.cfg.metrics_csv)
         columns = [str(col) for col in df.columns]
         rows: list[dict[str, Any]] = []
@@ -128,8 +105,6 @@ class ASRService:
         artst_variant: str | None = None,
         repetition_guard: bool = True,
     ) -> TranscribeResponse:
-        """Validate decoding parameters and execute side-by-side ASR in a worker thread."""
-        # Fail fast on invalid decoding mode/beam combinations before touching GPU/semaphore.
         spec = parse_decoding_mode(decoding_mode, num_beams=num_beams)
 
         chosen_whisper = (
@@ -143,7 +118,6 @@ class ASRService:
             else self.cfg.default_artst
         )
 
-        # Reject explicitly provided unknown variant names instead of silently swapping models.
         if whisper_variant and whisper_variant not in self.cfg.whisper_variants:
             raise ValueError(
                 f"Unknown whisper_variant {whisper_variant!r}. "

@@ -1,7 +1,3 @@
-/**
- * Shared TypeScript DTO contracts mirroring `api/schemas.py`.
- */
-
 export type DecodingMode = "greedy" | "beam";
 
 export interface HealthResponse {

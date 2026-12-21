@@ -1,10 +1,3 @@
-"""FastAPI HTTP transport layer and CLI entrypoint for Arabic ASR inference.
-
-Handles multipart streaming bounds, audio magic-byte validation, temp-file
-cleanup, CORS headers, and strict DTO error translation. All ML execution is
-delegated to ``api.service.ASRService``.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -33,11 +26,6 @@ _ALLOWED_EXTS = {".wav", ".mp3", ".flac", ".ogg", ".m4a", ".mp4", ".webm", ".aif
 
 
 def _detect_audio_container(header: bytes) -> str | None:
-    """Inspect magic bytes of the first chunk instead of trusting client extensions/MIME.
-
-    Returns a canonical safe extension when a known audio container signature is
-    matched, or ``None`` if the payload looks like non-audio data (e.g., PNG/HTML/PDF).
-    """
     if len(header) < 4:
         return None
     if len(header) >= 12 and header[:4] == b"RIFF" and header[8:12] == b"WAVE":
@@ -48,7 +36,6 @@ def _detect_audio_container(header: bytes) -> str | None:
         return ".ogg"
     if header[:3] == b"ID3":
         return ".mp3"
-    # Raw MPEG ADTS/MP3 frame sync: 11 leading 1-bits (0xFF followed by 0xE0 mask).
     if header[0] == 0xFF and (header[1] & 0xE0) == 0xE0:
         return ".mp3"
     if len(header) >= 8 and header[4:8] == b"ftyp":
@@ -61,11 +48,6 @@ def _detect_audio_container(header: bytes) -> str | None:
 
 
 async def validate_and_save_upload(upload: UploadFile, max_bytes: int) -> Path:
-    """Stream an uploaded audio file to temp disk with strict size and header guards.
-
-    Prevents memory exhaustion (bounded 64 KB chunks), rejects empty or oversized
-    payloads early, and cleans up partially written temp files on any error path.
-    """
     first_chunk = await upload.read(_STREAM_CHUNK_BYTES)
     if not first_chunk:
         raise HTTPException(status_code=400, detail="Uploaded audio file is empty.")
@@ -114,7 +96,6 @@ async def validate_and_save_upload(upload: UploadFile, max_bytes: int) -> Path:
 
 
 def create_app(settings: ApiSettings | None = None) -> FastAPI:
-    """Factory creating a configured FastAPI app (used by both Uvicorn and tests)."""
     resolved = settings if settings is not None else ApiSettings.from_env()
     service = ASRService(resolved)
     max_bytes = max(1, resolved.max_upload_mb) * 1024 * 1024
@@ -122,7 +103,7 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     app = FastAPI(
         title="Arabic ASR Phase 2 API — Whisper vs. ArTST",
         version="1.0.0",
-        description="REST inference backend serving Track A (Whisper-small) vs Track B (ArTST).",
+        description="REST inference API serving Whisper-small (Track A) and ArTST (Track B).",
     )
     app.state.asr_service = service
     app.state.max_upload_bytes = max_bytes
@@ -133,7 +114,6 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
         if raw_origins == "*"
         else [origin.strip() for origin in raw_origins.split(",") if origin.strip()]
     )
-    # Wildcard CORS must keep allow_credentials=False per the Fetch/CORS spec.
     app.add_middleware(
         CORSMiddleware,
         allow_origins=allow_origins,
@@ -192,12 +172,10 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     return app
 
 
-# Module-level ASGI app for `uvicorn api.main:app` or container runners.
 app = create_app()
 
 
 def main(argv: list[str] | None = None) -> None:
-    """CLI entrypoint mirroring ``app/gradio_demo.py`` flags for Colab launching."""
     parser = argparse.ArgumentParser(description="Launch Arabic ASR Phase 2 FastAPI backend.")
     parser.add_argument("--whisper-ckpt", type=str, default=None)
     parser.add_argument("--artst-ckpt", type=str, default=None)

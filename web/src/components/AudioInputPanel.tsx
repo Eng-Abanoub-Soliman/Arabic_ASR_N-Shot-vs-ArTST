@@ -37,7 +37,6 @@ export function AudioInputPanel({
   const timerRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Manage object URL lifecycle so switching clips never leaks browser memory.
   useEffect(() => {
     if (!audioFile) {
       setPreviewUrl(null);
@@ -50,7 +49,6 @@ export function AudioInputPanel({
     };
   }, [audioFile]);
 
-  // Cleanup microphone stream and timer if the component unmounts mid-recording.
   useEffect(() => {
     return () => {
       if (timerRef.current !== null) {
@@ -164,8 +162,7 @@ export function AudioInputPanel({
     event.preventDefault();
     setDragActive(false);
     if (disabled) return;
-    const dropped = event.dataTransfer.files?.[0];
-    handleSelectedFile(dropped);
+    handleSelectedFile(event.dataTransfer.files?.[0]);
   };
 
   return (

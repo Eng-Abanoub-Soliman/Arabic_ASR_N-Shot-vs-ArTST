@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AudioInputPanel } from "@/components/AudioInputPanel";
 import { BenchmarkAccordion } from "@/components/BenchmarkAccordion";
-import { ConnectionBar, type ConnectionState } from "@/components/ConnectionBar";
 import { ControlsPanel } from "@/components/ControlsPanel";
 import { LatencyTable } from "@/components/LatencyTable";
 import { StatusBanner } from "@/components/StatusBanner";
@@ -16,7 +15,10 @@ import {
 } from "@/lib/apiClient";
 import type { DecodingMode, LatencyRowDTO, ModelOutputDTO } from "@/types/asr";
 
-const STORAGE_KEY = "arabic_asr_backend_url";
+type ConnectionState = "connecting" | "connected" | "offline";
+
+const STORAGE_KEY = "asr_api_url";
+const POLL_INTERVAL_MS = 5000;
 const DEFAULT_WHISPER_CHOICES = ["0h (zero-shot)"];
 const DEFAULT_ARTST_CHOICES = ["0-shot"];
 
@@ -30,12 +32,8 @@ const EMPTY_OUTPUT: ModelOutputDTO = {
 
 export default function HomePage() {
   const [apiUrl, setApiUrl] = useState("");
-  const [connectionState, setConnectionState] = useState<ConnectionState>("idle");
-  const [connectionDetail, setConnectionDetail] = useState(
-    "Start notebooks/05_launch_api_backend.ipynb in Colab and paste its trycloudflare.com URL above."
-  );
+  const [connectionState, setConnectionState] = useState<ConnectionState>("offline");
   const [isMockBackend, setIsMockBackend] = useState(false);
-  const [deviceLabel, setDeviceLabel] = useState("gpu");
 
   const [whisperChoices, setWhisperChoices] = useState<string[]>(DEFAULT_WHISPER_CHOICES);
   const [artstChoices, setArtstChoices] = useState<string[]>(DEFAULT_ARTST_CHOICES);
@@ -56,54 +54,8 @@ export default function HomePage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
   const submitTimerRef = useRef<number | null>(null);
+  const hasSyncedConfigRef = useRef(false);
 
-  const connectToBackend = useCallback(async (rawUrl: string) => {
-    const clean = normalizeBaseUrl(rawUrl);
-    if (!clean) {
-      setConnectionState("idle");
-      setConnectionDetail("Enter a backend URL to connect.");
-      return;
-    }
-
-    setApiUrl(clean);
-    setConnectionState("connecting");
-    setConnectionDetail(`Checking ${clean}/health ...`);
-
-    try {
-      const [health, cfg] = await Promise.all([
-        fetchHealth(clean),
-        fetchConfig(clean),
-      ]);
-
-      setConnectionState("connected");
-      setIsMockBackend(health.mock);
-      setDeviceLabel(health.device.toUpperCase());
-      setConnectionDetail(
-        `Synced ${cfg.whisper_variants.length} Whisper variant(s) and ${cfg.artst_variants.length} ArTST variant(s).`
-      );
-
-      setWhisperChoices(cfg.whisper_variants);
-      setArtstChoices(cfg.artst_variants);
-      setWhisperVariant(cfg.default_whisper);
-      setArtstVariant(cfg.default_artst);
-      setRepetitionGuard(cfg.default_repetition_guard);
-
-      try {
-        window.localStorage.setItem(STORAGE_KEY, clean);
-      } catch {
-        // Ignore storage quota/privacy restrictions.
-      }
-    } catch (err) {
-      setConnectionState("error");
-      const msg =
-        err instanceof Error ? err.message : "Could not reach backend /health endpoint.";
-      setConnectionDetail(
-        `Failed to connect to ${clean}: ${msg}. Verify the Colab cell is still running.`
-      );
-    }
-  }, []);
-
-  // Resolve backend URL on mount: ?api= query param > localStorage > NEXT_PUBLIC_API_BASE_URL.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const fromQuery = params.get("api");
@@ -113,12 +65,65 @@ export default function HomePage() {
     } catch {
       saved = "";
     }
-    const fromEnv = process.env.NEXT_PUBLIC_API_BASE_URL || "";
-    const initial = normalizeBaseUrl(fromQuery || saved || fromEnv);
-    if (initial) {
-      void connectToBackend(initial);
+
+    if (fromQuery) {
+      const cleaned = normalizeBaseUrl(fromQuery);
+      try {
+        window.localStorage.setItem(STORAGE_KEY, cleaned);
+      } catch {
+        // Storage unavailable
+      }
+      window.history.replaceState({}, "", window.location.pathname);
+      setApiUrl(cleaned);
+      setConnectionState("connecting");
+      return;
     }
-  }, [connectToBackend]);
+
+    const fromEnv = process.env.NEXT_PUBLIC_API_BASE_URL || "";
+    const initial = normalizeBaseUrl(saved || fromEnv);
+    if (initial) {
+      setApiUrl(initial);
+      setConnectionState("connecting");
+    }
+  }, []);
+
+  const probeBackend = useCallback(async (targetUrl: string) => {
+    try {
+      const health = await fetchHealth(targetUrl);
+      setIsMockBackend(health.mock);
+      if (!hasSyncedConfigRef.current) {
+        const cfg = await fetchConfig(targetUrl);
+        hasSyncedConfigRef.current = true;
+        setWhisperChoices(cfg.whisper_variants);
+        setArtstChoices(cfg.artst_variants);
+        setWhisperVariant(cfg.default_whisper);
+        setArtstVariant(cfg.default_artst);
+        setRepetitionGuard(cfg.default_repetition_guard);
+      }
+      setConnectionState("connected");
+    } catch {
+      setConnectionState("offline");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!apiUrl || connectionState === "connected") {
+      return;
+    }
+
+    let cancelled = false;
+    const runProbe = () => {
+      if (cancelled || document.hidden) return;
+      void probeBackend(apiUrl);
+    };
+
+    runProbe();
+    const intervalId = window.setInterval(runProbe, POLL_INTERVAL_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [apiUrl, connectionState, probeBackend]);
 
   useEffect(() => {
     return () => {
@@ -143,7 +148,7 @@ export default function HomePage() {
       return;
     }
     if (connectionState !== "connected" || !apiUrl) {
-      setStatusMsg("Backend is not connected. Paste your Colab tunnel URL above and click Connect.");
+      setStatusMsg("Backend server is offline. Waiting for connection...");
       setStatusIsError(true);
       return;
     }
@@ -175,7 +180,12 @@ export default function HomePage() {
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Transcription request failed.";
-      setStatusMsg(`Error: ${message}`);
+      if (err instanceof TypeError || /failed to fetch|network|abort/i.test(message)) {
+        setConnectionState("offline");
+        setStatusMsg("Backend server is offline. Waiting for connection...");
+      } else {
+        setStatusMsg(`Error: ${message}`);
+      }
       setStatusIsError(true);
     } finally {
       if (submitTimerRef.current !== null) {
@@ -190,31 +200,54 @@ export default function HomePage() {
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-6 sm:px-6">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight text-zinc-900 sm:text-3xl">
-          Arabic ASR Live Demo — N-Shot Whisper vs. ArTST
-        </h1>
-        <p className="text-sm text-zinc-600">
-          Record Arabic speech or upload an audio clip to compare{" "}
-          <strong className="font-semibold text-zinc-900">
-            Track A (<code className="rounded bg-zinc-200/70 px-1 py-0.5 font-mono text-xs">openai/whisper-small</code>)
-          </strong>{" "}
-          and{" "}
-          <strong className="font-semibold text-zinc-900">
-            Track B (<code className="rounded bg-zinc-200/70 px-1 py-0.5 font-mono text-xs">MBZUAI/artst_asr</code>)
-          </strong>{" "}
-          side by side with shared normalization and latency metrics.
-        </p>
-      </header>
+      <header className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-bold tracking-tight text-zinc-900 sm:text-3xl">
+            Arabic ASR Live Demo — N-Shot Whisper vs. ArTST
+          </h1>
+          <p className="text-sm text-zinc-600">
+            Record Arabic speech or upload an audio clip to compare{" "}
+            <strong className="font-semibold text-zinc-900">
+              Track A (<code className="rounded bg-zinc-200/70 px-1 py-0.5 font-mono text-xs">openai/whisper-small</code>)
+            </strong>{" "}
+            and{" "}
+            <strong className="font-semibold text-zinc-900">
+              Track B (<code className="rounded bg-zinc-200/70 px-1 py-0.5 font-mono text-xs">MBZUAI/artst_asr</code>)
+            </strong>{" "}
+            side by side with shared normalization and latency metrics.
+          </p>
+        </div>
 
-      <ConnectionBar
-        apiUrl={apiUrl}
-        connectionState={connectionState}
-        connectionDetail={connectionDetail}
-        isMock={isMockBackend}
-        deviceLabel={deviceLabel}
-        onConnect={(url) => void connectToBackend(url)}
-      />
+        <div
+          role="status"
+          aria-live="polite"
+          className={`inline-flex shrink-0 items-center gap-2 self-start rounded-full px-3 py-1 text-xs font-medium ring-1 ${
+            connectionState === "connected"
+              ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
+              : connectionState === "connecting"
+                ? "bg-amber-50 text-amber-700 ring-amber-200"
+                : "bg-zinc-100 text-zinc-600 ring-zinc-200"
+          }`}
+        >
+          <span
+            className={`h-2 w-2 rounded-full ${
+              connectionState === "connected"
+                ? "bg-emerald-500"
+                : connectionState === "connecting"
+                  ? "animate-pulse bg-amber-500"
+                  : "bg-zinc-400"
+            }`}
+            aria-hidden="true"
+          />
+          {connectionState === "connected"
+            ? isMockBackend
+              ? "Connected (Mock)"
+              : "Connected"
+            : connectionState === "connecting"
+              ? "Connecting"
+              : "Offline"}
+        </div>
+      </header>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">

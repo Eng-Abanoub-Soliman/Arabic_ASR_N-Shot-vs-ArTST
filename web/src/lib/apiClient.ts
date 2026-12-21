@@ -1,8 +1,3 @@
-/**
- * Typed HTTP client talking directly to the FastAPI GPU backend (bypassing
- * Vercel serverless body-size and timeout limits).
- */
-
 import type {
   ConfigResponse,
   HealthResponse,
@@ -17,6 +12,13 @@ export function normalizeBaseUrl(rawUrl: string): string {
   return rawUrl.trim().replace(/\/+$/, "");
 }
 
+function buildHeaders(baseUrl: string): HeadersInit {
+  if (baseUrl.includes("ngrok")) {
+    return { "ngrok-skip-browser-warning": "true" };
+  }
+  return {};
+}
+
 async function parseErrorDetail(res: Response): Promise<string> {
   try {
     const json = (await res.json()) as { detail?: unknown };
@@ -24,9 +26,9 @@ async function parseErrorDetail(res: Response): Promise<string> {
       return json.detail;
     }
   } catch {
-    // Non-JSON error body; fall through to HTTP status text.
+    return `HTTP ${res.status} (${res.statusText || "Error"})`;
   }
-  return `Request failed with HTTP ${res.status} (${res.statusText || "Error"}).`;
+  return `HTTP ${res.status} (${res.statusText || "Error"})`;
 }
 
 function combineSignals(
@@ -61,6 +63,7 @@ export async function fetchHealth(
   try {
     const res = await fetch(`${cleanUrl}/health`, {
       method: "GET",
+      headers: buildHeaders(cleanUrl),
       signal,
       cache: "no-store",
     });
@@ -82,6 +85,7 @@ export async function fetchConfig(
   try {
     const res = await fetch(`${cleanUrl}/api/v1/config`, {
       method: "GET",
+      headers: buildHeaders(cleanUrl),
       signal,
       cache: "no-store",
     });
@@ -112,6 +116,7 @@ export async function transcribeAudio(
   try {
     const res = await fetch(`${cleanUrl}/api/v1/transcribe`, {
       method: "POST",
+      headers: buildHeaders(cleanUrl),
       body: form,
       signal,
     });

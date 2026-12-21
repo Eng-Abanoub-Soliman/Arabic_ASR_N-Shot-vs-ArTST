@@ -22,7 +22,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1500);
     } catch {
-      // Clipboard API can fail on non-HTTPS origins; fail silently.
+      setCopied(false);
     }
   };
 

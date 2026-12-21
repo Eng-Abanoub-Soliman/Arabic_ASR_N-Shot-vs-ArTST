@@ -1,12 +1,3 @@
-/**
- * Client-side Web Audio encoder converting browser microphone recordings into
- * universal 16 kHz mono PCM16 WAV files before upload.
- *
- * WHY: Chrome/Edge record `audio/webm;codecs=opus` while Safari records `audio/mp4`.
- * Resampling to 16 kHz mono PCM16 WAV in the browser eliminates codec mismatches,
- * slashes upload payload size, and matches Whisper/ArTST's native 16 kHz input.
- */
-
 const TARGET_SAMPLE_RATE = 16000;
 
 function writeAsciiString(view: DataView, offset: number, text: string): void {
@@ -21,18 +12,17 @@ export function encodeMonoPcm16Wav(samples: Float32Array, sampleRate: number): B
   const buffer = new ArrayBuffer(44 + dataByteLength);
   const view = new DataView(buffer);
 
-  // Standard 44-byte RIFF/WAVE header (PCM format = 1, mono = 1, 16-bit).
   writeAsciiString(view, 0, "RIFF");
   view.setUint32(4, 36 + dataByteLength, true);
   writeAsciiString(view, 8, "WAVE");
   writeAsciiString(view, 12, "fmt ");
-  view.setUint32(16, 16, true); // PCM subchunk size
-  view.setUint16(20, 1, true); // audioFormat = PCM
-  view.setUint16(22, 1, true); // numChannels = 1
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
   view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * 2, true); // byteRate = sampleRate * channels * bytesPerSample
-  view.setUint16(32, 2, true); // blockAlign
-  view.setUint16(34, 16, true); // bitsPerSample
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
   writeAsciiString(view, 36, "data");
   view.setUint32(40, dataByteLength, true);
 
@@ -90,7 +80,6 @@ export async function blobToWav16kFile(
     const wavBlob = encodeMonoPcm16Wav(monoSamples, TARGET_SAMPLE_RATE);
     return new File([wavBlob], filename, { type: "audio/wav" });
   } catch {
-    // Graceful fallback: upload raw browser container; backend librosa/ffmpeg decodes it.
     const ext = blob.type.includes("mp4") ? "m4a" : blob.type.includes("ogg") ? "ogg" : "webm";
     return new File([blob], `recording.${ext}`, { type: blob.type || "audio/webm" });
   } finally {

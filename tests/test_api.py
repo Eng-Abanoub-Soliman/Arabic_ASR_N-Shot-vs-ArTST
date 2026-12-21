@@ -1,5 +1,3 @@
-"""Fast CPU unit tests for the decoupled FastAPI backend (api/)."""
-
 from __future__ import annotations
 
 import io
@@ -15,7 +13,6 @@ from api.main import create_app
 
 
 def _make_wav_bytes(duration_sec: float = 1.0, sr: int = 16000) -> bytes:
-    """Generate a deterministic 16 kHz mono PCM16 WAV clip in memory."""
     t = np.linspace(0.0, duration_sec, int(sr * duration_sec), endpoint=False, dtype=np.float32)
     wave = 0.25 * np.sin(2.0 * np.pi * 440.0 * t)
     buf = io.BytesIO()
@@ -63,7 +60,6 @@ def test_benchmarks_endpoint_returns_valid_json_rows():
     assert len(payload["rows"]) == 64
     assert "model_name" in payload["columns"]
     assert "wer" in payload["columns"]
-    # Confirm no NaN/Inf slipped through JSON serialization.
     for row in payload["rows"]:
         for val in row.values():
             if isinstance(val, float):
@@ -74,7 +70,6 @@ def test_transcribe_greedy_and_beam_modes():
     client = _make_client()
     wav_bytes = _make_wav_bytes()
 
-    # Greedy mode: alternatives must be empty, both Arabic outputs populated.
     res_g = client.post(
         "/api/v1/transcribe",
         files={"audio": ("sample.wav", wav_bytes, "audio/wav")},
@@ -97,7 +92,6 @@ def test_transcribe_greedy_and_beam_modes():
     assert [r["decoding"] for r in body_g["latency_rows"]] == ["greedy", "greedy"]
     assert "greedy" in body_g["status_msg"]
 
-    # Beam mode with num_beams=5: top-3 beam alternatives returned cleanly without "1. " prefix.
     res_b = client.post(
         "/api/v1/transcribe",
         files={"audio": ("sample.wav", wav_bytes, "audio/wav")},
@@ -120,14 +114,12 @@ def test_transcribe_greedy_and_beam_modes():
 def test_transcribe_validation_guards():
     client = _make_client()
 
-    # Empty upload -> 400
     res_empty = client.post(
         "/api/v1/transcribe",
         files={"audio": ("empty.wav", b"", "audio/wav")},
     )
     assert res_empty.status_code == 400
 
-    # Non-audio payload spoofed with .wav extension -> 415 (magic byte check)
     png_header = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDRfake"
     res_bad = client.post(
         "/api/v1/transcribe",
@@ -135,7 +127,6 @@ def test_transcribe_validation_guards():
     )
     assert res_bad.status_code == 415
 
-    # Invalid decoding mode -> 400
     wav_bytes = _make_wav_bytes()
     res_dec = client.post(
         "/api/v1/transcribe",
@@ -144,7 +135,6 @@ def test_transcribe_validation_guards():
     )
     assert res_dec.status_code == 400
 
-    # Oversized upload -> 413 (override app.state.max_upload_bytes directly for fast test)
     client.app.state.max_upload_bytes = 128
     res_big = client.post(
         "/api/v1/transcribe",
