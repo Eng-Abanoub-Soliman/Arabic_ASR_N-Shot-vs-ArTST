@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+:root {
+  --brand-color: #ea580c;
+  color-scheme: light;
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-arabic: var(--font-arabic), var(--font-inter), "Segoe UI", sans-serif;
+}
+
+/* Brand-consistent native form controls (radio, checkbox, range slider) */
+input[type="radio"],
+input[type="checkbox"],
+input[type="range"] {
+  accent-color: var(--brand-color);
+}
+
+/* RTL Arabic output typography */
+.arabic-output {
+  font-family: var(--font-arabic), var(--font-inter), sans-serif;
+  line-height: 1.75;
+}
+
+/* Accessible scrollable table wrapper with sticky headers */
+.table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(460px, 70vh);
+  container-type: inline-size;
+}
+
+.table-wrapper table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.table-wrapper thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+}
+
+/* Native <details> accordion with subtle chevron rotation & smooth animation */
+details.benchmark-details > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  cursor: pointer;
+}
+
+details.benchmark-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.benchmark-details > summary .accordion-chevron {
+  transition: transform 0.2s ease;
+}
+
+details.benchmark-details[open] > summary .accordion-chevron {
+  transform: rotate(90deg);
+}
+
+details.benchmark-details::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+details.benchmark-details:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  details.benchmark-details::details-content {
+    transition: block-size, content-visibility, display;
+    transition-duration: 0.25s;
+    transition-timing-function: ease-in-out;
+    transition-behavior: allow-discrete;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  details.benchmark-details > summary .accordion-chevron {
+    transition: none;
+  }
+}

@@ -16,7 +16,7 @@ dev = ["pytest>=8", "ruff"]
 dependencies = {file = ["requirements.txt"]}
 
 [tool.setuptools.packages.find]
-include = ["src*", "app*"]
+include = ["src*", "app*", "api*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

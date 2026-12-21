@@ -42,3 +42,10 @@ Thumbs.db
 .vscode/
 .idea/
 .env
+
+# Next.js / Vercel frontend
+web/node_modules/
+web/.next/
+web/.vercel/
+web/out/
+web/.env*.local
