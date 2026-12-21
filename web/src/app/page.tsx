@@ -80,7 +80,7 @@ export default function HomePage() {
     }
 
     const fromEnv = process.env.NEXT_PUBLIC_API_BASE_URL || "";
-    const initial = normalizeBaseUrl(saved || fromEnv);
+    const initial = normalizeBaseUrl(fromEnv || saved);
     if (initial) {
       setApiUrl(initial);
       setConnectionState("connecting");
